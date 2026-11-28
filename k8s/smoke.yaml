@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Namespace
+metadata: {name: idea-validator-smoke}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: idea-validator-smoke}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}
+    spec:
+      securityContext: {runAsUser: 10001, runAsNonRoot: true}
+      containers:
+        - name: web
+          image: busybox:1.37.0
+          command: [sh, -c, 'mkdir -p /tmp/www; echo ready > /tmp/www/index.html; httpd -f -p 8080 -h /tmp/www']
+          readinessProbe: {httpGet: {path: /, port: 8080}}
+          livenessProbe: {httpGet: {path: /, port: 8080}}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web, namespace: idea-validator-smoke}
+spec:
+  selector: {app: web}
+  ports: [{port: 8080, targetPort: 8080}]

@@ -1,0 +1,40 @@
+name: pr-checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m pip install -r requirements-dev.lock.txt
+      - run: python scripts/check_foundation.py
+      - run: python -m ruff check scripts
+      - run: python -m mypy scripts
+      - name: Validate Compose
+        env:
+          POSTGRES_PASSWORD: ci-validation-placeholder
+        run: docker compose config --quiet
+      - name: Validate versioned verdict configuration
+        run: python -m json.tool config/verdict-v1.json > /dev/null
+      - name: Check whitespace
+        run: git diff --check
+  image-security:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-validation-placeholder
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/check_images.sh
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD:/work:ro" aquasec/trivy:0.76.2 fs --scanners secret --exit-code 1 --skip-dirs /work/.git /work

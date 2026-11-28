@@ -1,0 +1,31 @@
+# Architecture foundation
+Status: planned modules; infrastructure configuration only is prepared.
+
+| Module | Responsibility and communication |
+|---|---|
+| M1 | UI + gateway: only public entrance; authentication, validation, rate limits, SSE events, approval, history, comparison. Calls M2/M3; UI never calls models/scouts. |
+| M2 | Routes/services/repositories; Postgres migrations for users, profiles, ideas, versions, verdicts, scores, approvals, traces index, conversations. Redis TTL caches include idea, profile, rubric, engine and model versions. |
+| M3 | Testable Discover/Validate state machines; parallelism, deadlines, bounded retries, incremental recomputation, budgets and approval pause. |
+| M4 | Scheduled/on-demand scouts from 3+ public sources; all fetching through M5. |
+| M5 | Only external egress; allow-list, official API clients, robots/terms, backoff, per-source rate limits, cache, User-Agent, sanitization. Also proxies hosted model calls; no direct external calls by M9/M10. |
+| M6 + M6i | RAG and idempotent ingestion; Postgres cards/source metadata, vector chunks with stable evidence IDs. |
+| M7 | Named niche clusters, monthly launch/mention series, trend slopes and gaps; consumes M6, feeds M8/M9. |
+| M8 | Ideator, Gap Analyst, Skeptic; maximum 3 debate rounds; cite gaps, drop evidence-defeated ideas. |
+| M9 | Four parallel scorers: demand/pain, competition/differentiation, feasibility, risk; six dimensions including learning allocated explicitly in future rubric contracts. Computed features + M10 judgment; abstain without evidence. |
+| M10 | Separate scoring container, POST /score; strict JSON validation, one retry, hosted fallback via M5 and trace. Never decides verdict. |
+| M10t | Offline GPU training, evaluation, adapter merge, optional quantization, versioned model artifact. |
+| M11 | Pure deterministic code, gates then weighted scores/confidence, challenge adjustments, sensitivity and what-if; rules from ConfigMap. |
+| M12 | Evidence checks, input rails, prompt injection defense and budget approval enforcement. |
+| M13 | JSONL traces, replay, version registry, budgets/metrics, evaluation harness, freshness/coverage/distribution drift and dashboard. |
+| M14 | PR checks, Jenkins delivery/nightly eval, SHA images, scanning, Kubernetes rollout/rollback. |
+
+Discover: M1/M2 -> M3 -> M7/M6 -> M8 debate -> M12 -> surviving ideas -> Validate -> ranked cards.
+Validate: M1/M3 -> M6 plus M4/M5 -> four M9 scorers using M10 -> features M6/M7 -> M11 -> challenge M8/M12 -> M11 sensitivity/what-if -> M1; all steps trace to M13.
+
+M11 uses evidence gate (3 independent sources on 2 platforms), hours feasibility, legal/safety blocker, duplicate unless differentiation >=3. Score = sum(weight*score)/5. Confidence = .7*mean confidence + .3*min(1,sources/5); below .5 abstains. Initial thresholds 70/50, first-five floor 1.5. Accepted objections reduce relevant score .5 each (max 1) and confidence .1. Recompute with each weight +/-20%, redistribute proportionally, plus least confident score +/-1. Clamp dimension values to valid range; ties and challenge-confidence cap need explicit contracts before implementation. BORDERLINE is a stability field. What-if creates a new idea version and reruns affected scorers.
+
+Recommendation: Python 3.12/FastAPI/Pydantic services; React/TypeScript UI later. Postgres application data + Redis cache + Qdrant vectors. Six images is a minimum; final delivery requires each module's own Dockerfile/deployable unit. No production services implemented here.
+
+Every service: /health (process), /ready (dependencies), structured errors, validated JSON from shared schemas, request/run IDs, timeouts. Public/internal APIs and exact field minimums are transcribed in PROJECT_REQUIREMENTS.md. No duplicated schema definitions.
+
+Kubernetes: idea-validator namespace, gateway ingress/HPA, separate deployments/services, persistent Postgres/vector data, scout/ingestion CronJobs, evaluation and model-import Jobs. Default deny, DNS, explicit service paths; UI only gateway; only M5 public egress. Kubernetes accepting YAML does not prove enforcement. Probes, non-root security, measured resources, RollingUpdate maxUnavailable=0, SHA tags and rollback required.

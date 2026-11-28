@@ -1,0 +1,2 @@
+# Evaluation sets
+Keep verdict human-labelled tuning cases separate from model training and model test ideas. Record label authors and disagreements without assigning module ownership. Need 20+ handwritten retrieval queries. Replay model fixtures for invalid JSON, timeouts, empty source, poisoned pages. Report confusion matrices before/after tuning and false GO on human NO-GO separately. No fabricated datasets or baseline results.
