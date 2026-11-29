@@ -1,0 +1,57 @@
+"""Gateway startup and dependency health, independent of workflow implementation."""
+
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from shared.api import configure_api, error_response
+
+
+def create_app(
+    profile_url: str | None = None, transport: httpx.AsyncBaseTransport | None = None
+) -> FastAPI:
+    """Create a gateway with a bounded internal HTTP client; never follow redirects."""
+    upstream = profile_url or os.environ.get("PROFILE_SERVICE_URL") or "http://profile:8000"
+    url = httpx.URL(upstream)
+    if url.scheme not in {"http", "https"} or not url.host or url.userinfo:
+        raise ValueError("PROFILE_SERVICE_URL must be an HTTP service URL without credentials")
+    if url.query or url.fragment or url.path not in {"", "/"}:
+        raise ValueError("PROFILE_SERVICE_URL must contain only a service origin")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        async with httpx.AsyncClient(
+            base_url=upstream, timeout=3.0, follow_redirects=False, transport=transport
+        ) as client:
+            app.state.profile_client = client
+            yield
+
+    app = FastAPI(title="Idea Generator Gateway", version="0.1.0", lifespan=lifespan)
+
+    configure_api(app)
+
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok", "service": "gateway"}
+
+    @app.get("/ready")
+    async def ready(request: Request) -> JSONResponse:
+        client: httpx.AsyncClient = request.app.state.profile_client
+        try:
+            response = await client.get("/ready")
+            if response.status_code == 200:
+                return JSONResponse({"status": "ready", "service": "gateway"})
+        except httpx.HTTPError:
+            pass
+        return error_response(
+            request, 503, "dependency_unavailable", "Profile service is not ready"
+        )
+
+    return app
+
+
+app = create_app()

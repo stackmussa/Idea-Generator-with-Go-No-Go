@@ -1,0 +1,27 @@
+# M1 API Gateway
+
+Mussa's Step 2 feature (IG-03). Python 3.12 and the FastAPI/Pydantic choice
+already proposed in docs/ARCHITECTURE.md. No Nisar-owned service is implemented.
+
+From the repository root, install requirements.txt and requirements-dev.lock.txt
+in the project environment. Run `python -m uvicorn services.gateway.app:app --port 8000`.
+Configure PROFILE_SERVICE_URL to the internal profile service origin (default
+`http://profile:8000` for container DNS). Do not put credentials in that URL.
+
+`/health` checks the process. `/ready` calls the profile service's `/ready` with
+a three-second timeout and returns 503 if unavailable. It never reports ready
+merely because the gateway is alive. Errors omit input bodies and upstream
+connection details; every response includes a generated X-Request-ID.
+
+Run `python -m pytest tests/test_gateway.py`, `python -m ruff check services tests`,
+and `python -m mypy services` from the root. The gateway uses the canonical shared
+M1/M2 errors and request IDs instead of maintaining a second error implementation.
+
+Build from the root: `docker build -f services/gateway/Dockerfile -t gateway:dev .`.
+The multistage image uses a pinned digest and non-root user. This local dev tag
+does not replace commit-SHA tags required for delivery.
+
+This is the startup/health sub-feature of IG-03. Public auth/profile routes still
+require M2 implementation; no workflow or account result is mocked. This branch
+depends on feature/IG-01-m1-m2-contracts. Nisar review is required before merge;
+neither branch changes main. Final shared schemas are documented in schemas/README.md.

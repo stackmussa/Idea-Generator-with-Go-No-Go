@@ -8,3 +8,7 @@ models
 tmp
 *.pdf
 __pycache__
+**/__pycache__
+output
+.mypy_cache
+.ruff_cache
