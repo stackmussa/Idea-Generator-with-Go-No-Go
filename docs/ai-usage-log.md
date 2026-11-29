@@ -20,3 +20,9 @@ database/profile/session features. No M3/M5/M6/M10 implementation is included.
 Existing uncommitted audit files and the user's .gitignore edit are excluded
 from these feature commits. Commit messages describe the feature plainly;
 this log records AI assistance rather than misrepresenting academic contribution.
+
+2026-11-29 update: the user reports Mussa and Nisar reviewed and accepted the contracts, and authorized Mussa's remaining Step 2 work. This is not a claim of GitHub PR approval. Existing three commits are saved locally.
+
+| Date | Feature / owner | AI-assisted work | Verification and review state |
+|---|---|---|---|
+| 2026-11-29 | IG-02 database / Mussa Raza (issue #4) | SQLAlchemy entities, Alembic initial migration, scoped repositories and runtime lock | Four isolated migration/repository tests pass; schema comparison caught and fixed Float/Double mismatch; live PostgreSQL validation follows |
