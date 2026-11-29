@@ -21,7 +21,27 @@ Build from the root: `docker build -f services/gateway/Dockerfile -t gateway:dev
 The multistage image uses a pinned digest and non-root user. This local dev tag
 does not replace commit-SHA tags required for delivery.
 
-This is the startup/health sub-feature of IG-03. Public auth/profile routes still
-require M2 implementation; no workflow or account result is mocked. This branch
-depends on feature/IG-01-m1-m2-contracts. Nisar review is required before merge;
-neither branch changes main. Final shared schemas are documented in schemas/README.md.
+## Initial application routes
+
+The gateway now validates and forwards registration/login/logout, GET/PUT
+/profile, GET/POST /ideas and GET/POST /ideas/{id}/versions to M2. It forwards
+only bearer credentials and the request ID, not client-supplied user assertions.
+Success and error responses must match canonical Pydantic models; bad responses
+or redirects return safe 502 errors. Network/dependency failures return 503.
+X-Cache and authentication challenges are preserved without upstream details.
+
+Bodies are limited to 64 KiB, including chunked input. A bounded in-memory
+per-client limit defaults to 120 requests/minute, per process; /health and /ready
+are exempt. M2 also enforces account-based authentication limits in Redis.
+The container disables proxy-header trust; configure trusted ingress identity
+and a distributed edge limiter during multi-replica deployment. No CORS origins
+are enabled implicitly. The later UI must use same-origin deployment or an
+explicit reviewed origin policy.
+
+Run the application via `docker compose --profile app up -d --build --wait gateway`.
+Open http://127.0.0.1:8000/docs for API documentation; no product UI yet. M2 is
+internal-only; its migrations run in a one-shot service before startup.
+Tests and real dependency/restart verification are in services/profile/README.md.
+No Discover/Validate workflow is mocked: those routes wait for Nisar and joint
+integration. These feature branches depend on the accepted shared contracts;
+main remains unchanged until the normal PR review/merge workflow is completed.

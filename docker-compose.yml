@@ -1,5 +1,50 @@
 name: idea-validator
 services:
+  profile-migrate:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: services/profile/Dockerfile
+    image: idea-validator-profile:${IMAGE_TAG:-foundation}
+    environment: &profile-environment
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-idea_validator}
+      POSTGRES_USER: ${POSTGRES_USER:-idea_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      REDIS_URL: redis://redis:6379/0
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-3600}
+      PROFILE_CACHE_TTL_SECONDS: ${PROFILE_CACHE_TTL_SECONDS:-300}
+      AUTH_ATTEMPTS_PER_MINUTE: ${AUTH_ATTEMPTS_PER_MINUTE:-10}
+      RUBRIC_VERSION: ${RUBRIC_VERSION:-v1}
+    depends_on:
+      postgres: {condition: service_healthy}
+    command: [python, -m, alembic, -c, services/profile/alembic.ini, upgrade, head]
+    mem_limit: 256m
+  profile:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: services/profile/Dockerfile
+    image: idea-validator-profile:${IMAGE_TAG:-foundation}
+    environment: *profile-environment
+    depends_on:
+      profile-migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    mem_limit: 256m
+  gateway:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    image: idea-validator-gateway:${IMAGE_TAG:-foundation}
+    environment:
+      PROFILE_SERVICE_URL: http://profile:8000
+      GATEWAY_REQUESTS_PER_MINUTE: ${GATEWAY_REQUESTS_PER_MINUTE:-120}
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8000}:8000"]
+    depends_on:
+      profile: {condition: service_healthy}
+    mem_limit: 256m
   postgres:
     build: ./infra/postgres
     image: idea-validator-postgres:${IMAGE_TAG:-foundation}

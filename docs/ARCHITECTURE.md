@@ -1,6 +1,6 @@
 # Architecture foundation
 Status: infrastructure foundation exists; shared M1/M2 contracts are implemented.
-Product modules remain pending until feature tests and review pass.
+M1 gateway and M2 account/profile/session foundations are implemented and locally tested. Other modules and the joint workflows remain pending; GitHub review/merge is separate.
 
 | Module | Responsibility and communication |
 |---|---|
@@ -25,7 +25,7 @@ Validate: M1/M3 -> M6 plus M4/M5 -> four M9 scorers using M10 -> features M6/M7 
 
 M11 uses evidence gate (3 independent sources on 2 platforms), hours feasibility, legal/safety blocker, duplicate unless differentiation >=3. Score = sum(weight*score)/5. Confidence = .7*mean confidence + .3*min(1,sources/5); below .5 abstains. Initial thresholds 70/50, first-five floor 1.5. Accepted objections reduce relevant score .5 each (max 1) and confidence .1. Recompute with each weight +/-20%, redistribute proportionally, plus least confident score +/-1. Clamp dimension values to valid range; ties and challenge-confidence cap need explicit contracts before implementation. BORDERLINE is a stability field. What-if creates a new idea version and reruns affected scorers.
 
-Recommendation: Python 3.12/FastAPI/Pydantic services; React/TypeScript UI later. Postgres application data + Redis cache + Qdrant vectors. Six images is a minimum; final delivery requires each module's own Dockerfile/deployable unit. No production services implemented here.
+Recommendation: Python 3.12/FastAPI/Pydantic services; React/TypeScript UI later. Postgres application data + Redis cache + Qdrant vectors. Six images is a minimum; final delivery requires each module's own Dockerfile/deployable unit. M1/M2 are development foundations, not a complete production deployment.
 
 2026-11-29 decision: the user adopted FastAPI and Pydantic as backend/validation
 standards. M1/M2 models live in `shared/contracts.py`; common HTTP errors in
@@ -37,3 +37,18 @@ contract freeze or Nisar service implementation is claimed.
 Every service: /health (process), /ready (dependencies), structured errors, validated JSON from shared schemas, request/run IDs, timeouts. Public/internal APIs and exact field minimums are transcribed in PROJECT_REQUIREMENTS.md. No duplicated schema definitions.
 
 Kubernetes: idea-validator namespace, gateway ingress/HPA, separate deployments/services, persistent Postgres/vector data, scout/ingestion CronJobs, evaluation and model-import Jobs. Default deny, DNS, explicit service paths; UI only gateway; only M5 public egress. Kubernetes accepting YAML does not prove enforcement. Probes, non-root security, measured resources, RollingUpdate maxUnavailable=0, SHA tags and rollback required.
+
+## Mussa Step 2 implementation checkpoint (2026-11-29)
+
+M1 validates and forwards the reviewed account/profile/idea routes to M2. M2 has
+SQLAlchemy repositories, Alembic migrations, Argon2id credentials, opaque Redis
+sessions, versioned profile caches and owner-scoped idea versions. Compose app
+profile starts a one-shot migration then M2 then M1; only M1 publishes a host
+API port. Data stays in existing Postgres/Redis volumes. /health is liveness;
+M2 /ready verifies migration head, SQL and Redis; M1 /ready verifies M2.
+
+The user reports contract acceptance by both teammates. Local verification:
+73 tests with real Postgres/Redis and container restart/outage scenarios. This
+is Mussa's own service path, not the later joint mock/AI workflow. Nisar's module
+implementations, all-module contract freeze, UI and final Kubernetes rollout
+are not claimed. See service READMEs and the AI/progress log for the handoff.
