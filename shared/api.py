@@ -23,7 +23,10 @@ def error_response(request: Request, status: int, code: ErrorCode, message: str)
 
 
 def configure_api(app: FastAPI) -> None:
-    """Install request IDs and safe errors without reflecting credentials/input."""
+    """Install before routes: document and emit one safe error contract."""
+
+    for status in (401, 403, 404, 409, 413, 422, 429, 500, 503):
+        app.router.responses[status] = {"model": ErrorResponse}
 
     @app.middleware("http")
     async def request_context(request: Request, call_next: RequestResponseEndpoint) -> Response:

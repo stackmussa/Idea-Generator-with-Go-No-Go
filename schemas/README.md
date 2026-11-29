@@ -80,7 +80,8 @@ Registration does not log in automatically; call /auth/login separately.
 Cases: 401 authentication_required/invalid_credentials; 403 forbidden;
 404 not_found; 409 conflict; 413 request_too_large; 422 validation_error;
 429 rate_limited; 503 dependency_unavailable; 500 internal_error.
-configure_api(app) installs framework/validation/unexpected-error handlers.
+Call configure_api(app) before registering routes. It installs the handlers and
+declares ErrorResponse in OpenAPI, including the actual validation-error shape.
 Domain routes may call error_response(...) with an appropriate safe code.
 Never expose raw Pydantic errors, input values, tracebacks or connection details.
 Reuse incoming X-Request-ID only if valid UUID, otherwise generate one; return it

@@ -112,6 +112,13 @@ def test_openapi_uses_canonical_registration_schema() -> None:
     assert schema["properties"]["password"]["writeOnly"] is True
 
 
+def test_openapi_documents_the_errors_actually_returned() -> None:
+    responses = contract_app().openapi()["paths"]["/auth/register"]["post"]["responses"]
+    for status in (401, 422, 500, 503):
+        ref = responses[str(status)]["content"]["application/json"]["schema"]["$ref"]
+        assert ref == "#/components/schemas/ErrorResponse"
+
+
 def test_registration_returns_public_fields_only() -> None:
     with TestClient(contract_app()) as client:
         response = client.post(
