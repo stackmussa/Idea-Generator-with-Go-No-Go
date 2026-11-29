@@ -26,3 +26,5 @@ this log records AI assistance rather than misrepresenting academic contribution
 | Date | Feature / owner | AI-assisted work | Verification and review state |
 |---|---|---|---|
 | 2026-11-29 | IG-02 database / Mussa Raza (issue #4) | SQLAlchemy entities, Alembic initial migration, scoped repositories and runtime lock | Four isolated migration/repository tests pass; schema comparison caught and fixed Float/Double mismatch; live PostgreSQL validation follows |
+
+| 2026-11-29 | IG-02 accounts/profile/sessions / Mussa Raza | Implemented service/repository routes, Argon2id passwords, Redis session revocation/expiry, versioned profile cache and owner-scoped idea history; added API/security tests | All 73 combined tests pass with real Postgres/Redis, including concurrent versions and controlled outage/restart; Ruff/mypy/pip check pass; GitHub review still pending |

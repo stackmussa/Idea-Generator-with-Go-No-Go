@@ -109,6 +109,12 @@ class IdeaVersionResponse(Contract):
     created_at: AwareDatetime
 
 
+class IdeaVersionInput(Contract):
+    """Additive input for M2's append-only idea-version route."""
+
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10000)]
+
+
 class SessionRecord(Contract):
     """Internal Redis value. Tokens/passwords/hashes are intentionally absent."""
 
