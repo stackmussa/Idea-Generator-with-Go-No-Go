@@ -1,5 +1,6 @@
 # Architecture foundation
-Status: planned modules; infrastructure configuration only is prepared.
+Status: infrastructure foundation exists; shared M1/M2 contracts are implemented.
+Product modules remain pending until feature tests and review pass.
 
 | Module | Responsibility and communication |
 |---|---|
@@ -25,6 +26,13 @@ Validate: M1/M3 -> M6 plus M4/M5 -> four M9 scorers using M10 -> features M6/M7 
 M11 uses evidence gate (3 independent sources on 2 platforms), hours feasibility, legal/safety blocker, duplicate unless differentiation >=3. Score = sum(weight*score)/5. Confidence = .7*mean confidence + .3*min(1,sources/5); below .5 abstains. Initial thresholds 70/50, first-five floor 1.5. Accepted objections reduce relevant score .5 each (max 1) and confidence .1. Recompute with each weight +/-20%, redistribute proportionally, plus least confident score +/-1. Clamp dimension values to valid range; ties and challenge-confidence cap need explicit contracts before implementation. BORDERLINE is a stability field. What-if creates a new idea version and reruns affected scorers.
 
 Recommendation: Python 3.12/FastAPI/Pydantic services; React/TypeScript UI later. Postgres application data + Redis cache + Qdrant vectors. Six images is a minimum; final delivery requires each module's own Dockerfile/deployable unit. No production services implemented here.
+
+2026-11-29 decision: the user adopted FastAPI and Pydantic as backend/validation
+standards. M1/M2 models live in `shared/contracts.py`; common HTTP errors in
+`shared/api.py`. See `schemas/README.md` for endpoints and assumptions. Opaque
+Redis sessions avoid JWT refresh/revocation complexity. M2 owns persistence/auth;
+M1 uses HTTP boundaries. Nisar review remains required before merge; no all-module
+contract freeze or Nisar service implementation is claimed.
 
 Every service: /health (process), /ready (dependencies), structured errors, validated JSON from shared schemas, request/run IDs, timeouts. Public/internal APIs and exact field minimums are transcribed in PROJECT_REQUIREMENTS.md. No duplicated schema definitions.
 

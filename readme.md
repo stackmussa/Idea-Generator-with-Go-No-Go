@@ -14,3 +14,9 @@ Prerequisites: Docker Desktop Linux engine, Python 3.12 for service development;
 Before implementation, finish the environment/permission checks in the validation record. The owner approved the initial publication and main protection; all subsequent work uses reviewed pull requests. No module ownership is assigned.
 
 Security results: [scan report](docs/SECURITY_SCAN.md). Live status: [GitHub Actions](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/actions). Ubuntu now has a separate verified Python 3.12 environment; see setup guide.
+
+M1/M2 shared foundation: [canonical contracts and examples](schemas/README.md).
+Use Python 3.12; install `requirements.lock.txt` plus `requirements-dev.lock.txt`.
+Run `python -m pytest tests/test_contracts.py tests/test_api_contracts.py -q`.
+These verify schemas and HTTP behavior with explicit fixtures, not a working
+database, account or session service.
