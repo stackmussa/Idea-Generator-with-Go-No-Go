@@ -30,3 +30,22 @@ Updated images were revalidated: PostgreSQL 17.12 query/pg_isready passed, Redis
 Repository-local Git identity configured from verified GitHub account, using noreply email. Setup issue #1 records work. Owner approved initial main push and protection. Current hosted results are available at https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/actions ; no historical pending status above should be interpreted as the live GitHub state.
 
 Jenkinsfile provides checkout, SHA-tagged infrastructure build/critical scan and foundation validation. A Jenkins controller/agent with Docker and Python 3.12, registry credentials and cluster credentials must be provisioned when delivery is implemented. No Jenkins run is claimed. Full application CI/deploy/nightly evaluation deliberately waits for real services and labelled baselines. GitHub Projects inspection is optional and unavailable without read:project scope; no scopes expanded.
+
+
+## Shared Step 2 acceptance — 2026-11-30
+
+Mussa's #5-#7 and Nisar's #12-#15 are merged under protected checks. Codex reran
+107 tests successfully with real Postgres/Redis/M1/M2/M3/M5/M6/mock M10 services;
+Ruff and mypy (41 sources) also passed. Both mock Discover and Validate workflows
+completed through the authenticated gateway, returned synthetic evidence and
+explicitly mock scores, and denied invalid credentials. Unit tests additionally
+cover owner scoping, bounded timeouts, safe failures and interrupted run status.
+Fresh CI passed after each dependent branch update; no protection was bypassed.
+
+This satisfies Step 2's two shared tasks: service connection through the agreed
+contracts and a basic end-to-end test with mock data. Run the documented Compose
+step2 profile and set STEP2_GATEWAY_URL plus the existing database/test URLs to
+repeat the real-container suite. Results do not verify real evidence collection,
+model quality, final verdicts, product UI or later-stage deployment. No second
+physical laptop was tested. Reviews performed by Codex through saved accounts
+are recorded as AI-assisted in the existing AI-use log.

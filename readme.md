@@ -1,7 +1,7 @@
 # Idea Generator with Go / No-Go
 CS4032 Software Construction and Development. Team: Mussa Raza and Nisar Ahmad.
 
-Status: Mussa's Step 2 M1/M2 PRs are merged. Nisar's M5/M6/mock M10/M3 foundations and basic mock integration are implemented for Mussa's review; real AI workflows and the product UI remain planned. Discover will generate profile-fit, evidence-backed ideas; Validate will produce GO, PIVOT, NO-GO or INSUFFICIENT EVIDENCE through deterministic M11. BORDERLINE describes stability.
+Status: Step 2 foundations and shared mock integration are merged into main (PRs #5-#7 and #12-#15). The agreed contracts connect the services and both mock end-to-end workflows pass. Real AI workflows and the product UI remain planned. Discover will generate profile-fit, evidence-backed ideas; Validate will produce GO, PIVOT, NO-GO or INSUFFICIENT EVIDENCE through deterministic M11. BORDERLINE describes stability.
 
 Planned stack: Python 3.12/FastAPI, React/TypeScript, Postgres, Redis, Qdrant, fine-tuned 1B-3B model, Docker, Kubernetes, GitHub Actions and Jenkins. FastAPI/Pydantic are adopted; other future technology choices remain documented recommendations.
 
@@ -35,7 +35,7 @@ local. Stop Minikube first on this RAM-limited laptop. This starts no Nisar
 services or joint Discover/Validate workflow; there is no product web UI yet.
 
 
-Nisar's Step 2 mock integration (dependent feature PRs; Mussa review required):
+Step 2 shared mock integration (reviewed and merged):
 
 ```text
 docker compose --profile step2 up -d --build --wait gateway orchestrator
