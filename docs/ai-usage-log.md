@@ -46,3 +46,18 @@ Mussa PRs #5, #6, #7 reviewed and merged by malik-nisarahmad in order after all 
 | 2026-11-30 | Nisar / IG-07 (#9) | Canonical evidence/card contracts, separate knowledge schema/migration, repository and basic lexical search API, explicit synthetic seed and vector readiness boundary | Storage/attribution/filter tests run; no ingestion/hybrid/embedding implementation or real collection |
 
 | 2026-11-30 | Nisar / IG-12 (#10) | Separate M10 mock /score with canonical inputs, cited supplied IDs, explicit abstention and no verdict; health/readiness and tests | Mock only; no weights, training or hosted calls; Mussa review pending |
+
+| 2026-11-30 | Nisar / IG-09 (#11) | Bounded Discover/Validate state runtime, Redis status, timeout/failure handling, authenticated M1 integration and Step 2 Compose/CI tests | 107 tests pass against real containers; Ruff, mypy (41 sources), pip check and configuration checks pass; Mussa review pending |
+
+Current handoff: Mussa's #5/#6/#7 are merged into main. Nisar's four features
+are dependent branches in order M5 -> M6 -> mock M10 -> M3/integration, rooted
+in updated main. Each PR targets main and requires Mussa's review; Nisar does
+not merge his own work. The mock demo uses a separate knowledge schema and
+explicit synthetic card, preserves M2 data/contracts and produces no verdict.
+Step 2 implementation is ready for review; merge and team acceptance remain.
+Review PRs: #12 M5, #13 M6, #14 mock M10, #15 M3/integration, all requesting
+stackmussa. Local Trivy critical-vulnerability gates pass for all four new
+service images. Hosted checks run on each PR and remain separate from review.
+Source collection, ingestion/hybrid retrieval, training, real agents/verdicts,
+advanced operations and Step 3 remain unimplemented. Existing unrelated local
+audit/ignore edits are excluded. No separate completion report was created.

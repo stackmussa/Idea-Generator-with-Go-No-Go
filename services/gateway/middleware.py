@@ -22,7 +22,9 @@ class RequestLimits:
             await self.app(scope, receive, send)
             return
         request = Request(scope)
-        if request.url.path.startswith(("/auth", "/profile", "/ideas")):
+        if request.url.path.startswith(
+            ("/auth", "/profile", "/ideas", "/discover", "/validate", "/runs")
+        ):
             ip = request.client.host if request.client else "unknown"
             now = time.monotonic()
             start, count = self.buckets.pop(ip, (now, 0))

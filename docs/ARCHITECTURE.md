@@ -52,3 +52,21 @@ The user reports contract acceptance by both teammates. Local verification:
 is Mussa's own service path, not the later joint mock/AI workflow. Nisar's module
 implementations, all-module contract freeze, UI and final Kubernetes rollout
 are not claimed. See service READMEs and the AI/progress log for the handoff.
+
+
+## Nisar Step 2 implementation checkpoint (2026-11-30)
+
+Mussa PRs #5/#6/#7 are merged. The dependent Nisar feature PRs add separate M5,
+M6, mock M10 and M3 images. Compose profile step2 exercises M1 -> M3 -> M5/M6 ->
+mock M10 -> M1 using synthetic data. M1 uses M2 authentication and owner checks;
+only M1 exposes a service port. The M1 app profile remains usable on its own.
+
+M5 bounds allow-listed requests, DNS targets, time, size and per-process rate;
+mock mode is default. M6 owns its knowledge schema/Alembic version table and
+actual basic PostgreSQL retrieval, leaving M2 tables/migration history intact.
+Qdrant readiness establishes the vector service boundary; no embedding/upsert
+or vector search is claimed. M10 implements only the validated mock /score API.
+M3 uses one-process bounded tasks and Redis TTL status, not a durable distributed
+queue. Interrupted runs fail on read after their deadline; they are not resumed.
+Service READMEs describe limitations. No source connectors, training, advanced
+AgenticOps, M11 verdicts or Step 3 work are implemented by these changes.

@@ -38,7 +38,9 @@ class Settings:
 
 
 def resolve(host: str) -> list[str]:
-    return list({str(entry[4][0]) for entry in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)})
+    return list(
+        {str(entry[4][0]) for entry in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
+    )
 
 
 class Fetcher:
