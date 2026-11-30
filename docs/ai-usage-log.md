@@ -7,3 +7,15 @@
 Record every later use and corrections. Contribution records and signatures must reflect actual Git history; no ownership assigned during setup.
 
 | 2026-11-29 | Codex completion pass | GitHub access verification, Ubuntu Python isolation, Trivy scans, image remediation, CI gates, approved bootstrap publication/protection | Owner approved initial push and protection; other human review pending | Finish setup verification |
+
+## Mussa's Step 2 progress
+
+| Date | Feature / owner | AI-assisted work | Verification and review state |
+|---|---|---|---|
+| 2026-11-29 | IG-01 / Mussa Raza (GitHub issue #3) | User authorized FastAPI/Pydantic and practical M1/M2 contracts; Codex drafted canonical models, error handlers, contract fixtures/tests, dependency lock and endpoint/decision docs | 37 tests pass on Windows and Ubuntu; Ruff passes; Windows mypy/pip check pass; Nisar/human review pending; auth/storage are not implemented by schema tests |
+
+Current sequence: M1/M2 contracts first, then separately reviewed gateway and
+database/profile/session features. No M3/M5/M6/M10 implementation is included.
+Existing uncommitted audit files and the user's .gitignore edit are excluded
+from these feature commits. Commit messages describe the feature plainly;
+this log records AI assistance rather than misrepresenting academic contribution.

@@ -1,2 +1,116 @@
-# Shared JSON contracts
-Implement once from Project_Guide.pdf section 2 (full text in docs/PROJECT_REQUIREMENTS.md). Idea card, profile, evidence item, dimension score, verdict and trace are mandatory. Require bounds, enum validation, versions, run IDs and actual evidence references. Contract implementation awaits first services; no placeholder schemas claim validation.
+# Shared M1/M2 contracts
+
+Canonical code: `shared/contracts.py`. Import these Pydantic models in services;
+do not copy them or maintain another handwritten JSON Schema. OpenAPI and
+`model_json_schema()` derive from this same source. `shared/api.py` supplies
+HTTP error handling and request IDs for M1/M2.
+
+Status: `m1-m2.v1` adopted by Mussa under the user's 2026-11-29 authorization.
+Nisar review is required before merge. Models validate data, not authentication
+or persistence. HTTP tests use explicit fixtures, not a production account service.
+
+## Profile from the official guide
+
+StudentProfileInput has skills, hours_per_week, weeks_available, team_size,
+compute, goal, interests. StudentProfileResponse adds server-owned user_id,
+profile_version and updated_at; input forbids those server-owned fields.
+
+```json
+{"skills":["Python","React"],"hours_per_week":10,"weeks_available":12,
+ "team_size":2,"compute":"laptop","goal":"course_project","interests":["education"]}
+```
+
+Skills may be empty for beginners; max 50. Interests default empty; max 30.
+Labels trim whitespace, reject blanks, max 64 characters, no duplicates ignoring
+case. Hours are finite numbers 0-168/week; zero permits honest infeasibility.
+Weeks: integer 1-104; team size: integer 1-100. Reject numeric strings and booleans.
+Upper bounds are application assumptions, not added course requirements.
+Compute: laptop/free_gpu/paid; goal: startup/portfolio/course_project.
+Unknown fields rejected. IDs are UUIDs; timestamps require offsets, emit UTC.
+Profile versions start at 1, increment atomically on each persisted update.
+
+## Endpoints and response models
+
+No new URL prefix; the schema set is versioned as m1-m2.v1. M1 is public;
+M2 owns auth/persistence. Forward bearer credentials, never trust a client user_id.
+
+| Method/path | Request | Success | Authentication |
+|---|---|---|---|
+| POST /auth/register | RegistrationRequest | 201 UserResponse | Public, rate-limited |
+| POST /auth/login | LoginRequest | 200 SessionResponse | Public, rate-limited |
+| POST /auth/logout | No body | 204 empty | Current bearer; revoke that session |
+| GET /profile | No body | 200 StudentProfileResponse; 404 if absent | Current bearer user |
+| PUT /profile | StudentProfileInput, full replacement | 200 StudentProfileResponse; creates if absent | Current bearer user |
+| GET /health | No body | 200 status/service | Public liveness |
+| GET /ready | No body | 200 dependencies ready; 503 otherwise | Internal probe |
+
+PUT creates initially and replaces subsequently: no competing POST/PATCH profile
+endpoint. UserResponse is only id/email/created_at, never password/hash.
+Registration does not log in automatically; call /auth/login separately.
+
+## Authentication/session implementation rules
+
+- JSON email/password at registration/login. Strip/casefold email including local
+  part for account identity; syntax validation, no DNS lookup. This is an app rule.
+- Password 12-128 characters, preserved exactly; never trim/casefold. SecretStr
+  masks model repr/serialization; no composition rule. Future M2 stores Argon2id
+  hashes, not passwords or reversible encryption.
+- Login returns access_token, token_type=bearer, expires_in seconds. The token
+  is intentionally present in the login JSON and excluded from repr; never log
+  response bodies, passwords or authorization headers. Use HTTPS in deployment.
+- Opaque random tokens (>=32 cryptographically random bytes), not JWT. Initial
+  session TTL 3,600 seconds, configurable; no refresh token in this foundation.
+- Redis key `ig:session:<sha256(raw-token)>`; value SessionRecord(user_id,
+  created_at,expires_at). Never store raw token. Set Redis TTL and validate expiry;
+  logout removes this session. Redis outage fails closed with 503.
+- Missing/invalid/expired bearer: 401 plus WWW-Authenticate: Bearer. Wrong login
+  email/password: identical 401 invalid_credentials. Duplicate normalized email:
+  409 conflict. Rate limiting and enumeration policy require service tests.
+- Caches must include owner/idea, profile_version and rubric_version as relevant.
+  CacheVersions validates both versions. Change/invalidate keys on update, bound
+  TTL. No actual Redis client, expiry enforcement or cache is claimed here.
+
+## Errors and request context
+
+```json
+{"error":{"code":"validation_error","message":"Invalid request"},
+ "request_id":"00000000-0000-0000-0000-000000000001"}
+```
+
+Cases: 401 authentication_required/invalid_credentials; 403 forbidden;
+404 not_found; 409 conflict; 413 request_too_large; 422 validation_error;
+429 rate_limited; 503 dependency_unavailable; 500 internal_error.
+Call configure_api(app) before registering routes. It installs the handlers and
+declares ErrorResponse in OpenAPI, including the actual validation-error shape.
+Domain routes may call error_response(...) with an appropriate safe code.
+Never expose raw Pydantic errors, input values, tracebacks or connection details.
+Reuse incoming X-Request-ID only if valid UUID, otherwise generate one; return it
+in error JSON/header. Cache-Control: no-store. IDs are correlation, not auth.
+Declaring 413/429 does not implement body-size/rate protections: those are gateway
+and service work. CORS/proxy trust must be configured deliberately later.
+
+## Other M2/future boundaries
+
+IdeaInput/IdeaResponse/IdeaVersionResponse define initial idea/version shapes:
+title max 160 and nonblank text max 10,000; source own/generated. Ownership,
+identity/version/timestamps server-owned; generated writes require trusted
+workflow integration. No idea endpoint or database is implemented by these models.
+
+Nisar can import StudentProfileResponse and error conventions directly. Shared
+changes require producer/consumer review. Evidence/card/scorer, run/events,
+challenge/what-if/approval/trace contracts are separate future work, not completed
+by this M1/M2 set.
+
+## Verify
+
+```text
+python -m pip install -r requirements.lock.txt -r requirements-dev.lock.txt
+python -m pytest tests/test_contracts.py tests/test_api_contracts.py -q
+python -m ruff check shared tests/test_contracts.py tests/test_api_contracts.py
+python -m mypy shared
+```
+
+The guide specifies fields/capabilities. UUIDs, full PUT semantics, case-insensitive
+accounts, bounds, Argon2id and opaque Redis sessions are adopted implementation
+choices. Nisar must review them and both laptops should run contract tests before
+merge. Review is not presumed from Mussa's implementation authorization.
