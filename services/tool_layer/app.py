@@ -1,4 +1,5 @@
 import os
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -20,6 +21,7 @@ def create_app(
         ),
         timeout=float(os.getenv("TOOL_TIMEOUT_SECONDS", "3")),
         per_minute=int(os.getenv("TOOL_REQUESTS_PER_MINUTE", "10")),
+        domain_limits=tuple(json.loads(os.getenv("TOOL_DOMAIN_LIMITS", "{}")).items()),
     )
 
     @asynccontextmanager
