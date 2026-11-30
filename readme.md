@@ -1,7 +1,7 @@
 # Idea Generator with Go / No-Go
 CS4032 Software Construction and Development. Team: Mussa Raza and Nisar Ahmad.
 
-Status: Mussa's Step 2 M1/M2 foundations are implemented and locally verified; AI workflows and the product UI are still planned. Discover will generate profile-fit, evidence-backed ideas; Validate will produce GO, PIVOT, NO-GO or INSUFFICIENT EVIDENCE through deterministic M11. BORDERLINE describes stability.
+Status: Mussa's Step 2 M1/M2 PRs are merged. Nisar's M5/M6/mock M10/M3 foundations and basic mock integration are implemented for Mussa's review; real AI workflows and the product UI remain planned. Discover will generate profile-fit, evidence-backed ideas; Validate will produce GO, PIVOT, NO-GO or INSUFFICIENT EVIDENCE through deterministic M11. BORDERLINE describes stability.
 
 Planned stack: Python 3.12/FastAPI, React/TypeScript, Postgres, Redis, Qdrant, fine-tuned 1B-3B model, Docker, Kubernetes, GitHub Actions and Jenkins. FastAPI/Pydantic are adopted; other future technology choices remain documented recommendations.
 
@@ -33,3 +33,29 @@ and [M2](services/profile/README.md) for endpoints, migrations, security control
 configuration and the real-dependency test procedure. Keep existing .env secrets
 local. Stop Minikube first on this RAM-limited laptop. This starts no Nisar
 services or joint Discover/Validate workflow; there is no product web UI yet.
+
+
+Nisar's Step 2 mock integration (dependent feature PRs; Mussa review required):
+
+```text
+docker compose --profile step2 up -d --build --wait gateway orchestrator
+```
+
+This retains Mussa's application and adds internal M5, M6, mock M10 and M3.
+The knowledge migration uses a separate `knowledge` schema. An explicit synthetic
+study card is seeded idempotently; there is no real collection or trained model.
+After registering, logging in and saving a profile, authenticated POST /discover
+with {"niche":"study"}, or POST /validate with
+{"idea":{"title":"Study helper","text":"Study planning"}}, returns 202 and a
+run_id. Poll GET /runs/{run_id} with the same bearer token. Results are explicitly
+mock foundation results, never GO/NO-GO verdicts or generated idea lists.
+
+See [M3](services/orchestrator/README.md), [M5](services/tool_layer/README.md),
+[M6](services/knowledge_base/README.md), [M10](services/scorer/README.md) and
+[shared contracts](schemas/README.md). Only the gateway has a public service
+port. Stop with `docker compose --profile step2 stop` (volumes are retained).
+
+Run unit tests with `python -m pytest tests -q`. To include the container smoke
+test, set STEP2_GATEWAY_URL=http://127.0.0.1:8000 and TEST_DATABASE_URL to your
+local test PostgreSQL connection; never commit the password. Existing real M2
+checks also use TEST_REDIS_URL and GATEWAY_TEST_URL as documented by M2.

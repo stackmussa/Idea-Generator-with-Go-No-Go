@@ -127,3 +127,34 @@ limit default 20, range 1-100; offset >=0. Generated-source writes are forbidden
 on this public route until a trusted workflow path is implemented. Gateway may
 return 502 dependency_unavailable if M2 violates its response contract; it never
 forwards redirects or extra private fields. See services/profile/README.md.
+
+
+## Nisar Step 2 additive contracts
+
+Mussa's contracts remain canonical. New models import them:
+
+| File | Shared contracts / internal endpoints |
+|---|---|
+| shared/tool_contracts.py | FetchRequest/FetchResponse; M5 POST /fetch, explicit mock flag |
+| shared/evidence.py | IdeaCard, EvidenceItem, SearchRequest/SearchResponse; M6 POST /search |
+| shared/scoring.py | ScoreRequest/DimensionScore; M10 POST /score, mock-only, abstains without citations |
+| shared/workflow.py | DiscoverRequest, ValidateRequest, WorkflowInput, RunAccepted/RunRecord, FoundationResult |
+
+Public additions: authenticated POST /discover and POST /validate return 202
+RunAccepted; GET /runs/{UUID} returns the owning RunRecord. M1 retrieves the
+profile from M2; client-owned profile/user IDs are rejected. Run status follows
+queued/fetching/retrieving/scoring/completed or failed, with bounded safe error
+codes. Redis persistence expires after an hour. These are polling endpoints,
+not the future SSE/approval/history contract.
+
+Evidence IDs are card_id#cN and must match card_id; responses retain source, URL,
+quote, retrieval timestamp and synthetic marker. Retrieval is basic lexical
+matching, not embeddings or hybrid RAG. M10 validates six possible dimension
+names, rubric version, 0-5 score, confidence, features and cited supplied IDs;
+this demo invokes demand_pain only and never computes a verdict. Missing evidence
+returns abstained=true, score=null, confidence=0. Successful mock scores are
+fixed 2.5/0.1 with mock=true and model=mock-step2@v1.
+
+FoundationResult always labels stage=step2_foundation and mock=true. Empty
+retrieval is valid. All endpoints reuse shared.api safe errors and request IDs.
+See service READMEs for configured limits, assumptions and later-work boundaries.

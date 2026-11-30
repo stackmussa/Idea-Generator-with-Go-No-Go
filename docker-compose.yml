@@ -1,7 +1,90 @@
 name: idea-validator
 services:
+  tool-layer:
+    profiles: [step2]
+    build:
+      context: .
+      dockerfile: services/tool_layer/Dockerfile
+    image: idea-validator-tools:${IMAGE_TAG:-foundation}
+    environment:
+      TOOL_MODE: mock
+      TOOL_ALLOWED_DOMAINS: example.com
+      TOOL_TIMEOUT_SECONDS: ${TOOL_TIMEOUT_SECONDS:-3}
+      TOOL_REQUESTS_PER_MINUTE: ${TOOL_REQUESTS_PER_MINUTE:-10}
+    mem_limit: 128m
+  knowledge-migrate:
+    profiles: [step2]
+    build:
+      context: .
+      dockerfile: services/knowledge_base/Dockerfile
+    image: idea-validator-knowledge:${IMAGE_TAG:-foundation}
+    environment: &knowledge-environment
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-idea_validator}
+      POSTGRES_USER: ${POSTGRES_USER:-idea_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      VECTOR_STORE_URL: http://qdrant:6333
+    depends_on:
+      postgres: {condition: service_healthy}
+    command: [python, -m, alembic, -c, services/knowledge_base/alembic.ini, upgrade, head]
+    mem_limit: 128m
+  knowledge-demo-seed:
+    profiles: [step2]
+    build:
+      context: .
+      dockerfile: services/knowledge_base/Dockerfile
+    image: idea-validator-knowledge:${IMAGE_TAG:-foundation}
+    environment: *knowledge-environment
+    depends_on:
+      knowledge-migrate: {condition: service_completed_successfully}
+    command: [python, -m, services.knowledge_base.seed_demo]
+    mem_limit: 128m
+  knowledge-base:
+    profiles: [step2]
+    build:
+      context: .
+      dockerfile: services/knowledge_base/Dockerfile
+    image: idea-validator-knowledge:${IMAGE_TAG:-foundation}
+    environment: *knowledge-environment
+    depends_on:
+      knowledge-demo-seed: {condition: service_completed_successfully}
+      qdrant: {condition: service_started}
+    mem_limit: 192m
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  scorer:
+    profiles: [step2]
+    build:
+      context: .
+      dockerfile: services/scorer/Dockerfile
+    image: idea-validator-scorer:${IMAGE_TAG:-foundation}
+    environment:
+      SCORER_MODE: mock
+    mem_limit: 128m
+  orchestrator:
+    profiles: [step2]
+    build:
+      context: .
+      dockerfile: services/orchestrator/Dockerfile
+    image: idea-validator-orchestrator:${IMAGE_TAG:-foundation}
+    environment:
+      TOOL_SERVICE_URL: http://tool-layer:8000
+      KNOWLEDGE_SERVICE_URL: http://knowledge-base:8000
+      SCORER_SERVICE_URL: http://scorer:8000
+      REDIS_URL: redis://redis:6379/0
+      WORKFLOW_TIMEOUT_SECONDS: ${WORKFLOW_TIMEOUT_SECONDS:-12}
+    depends_on:
+      tool-layer: {condition: service_healthy}
+      knowledge-base: {condition: service_healthy}
+      scorer: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    mem_limit: 192m
   profile-migrate:
-    profiles: [app]
+    profiles: [app, step2]
     build:
       context: .
       dockerfile: services/profile/Dockerfile
@@ -22,7 +105,7 @@ services:
     command: [python, -m, alembic, -c, services/profile/alembic.ini, upgrade, head]
     mem_limit: 256m
   profile:
-    profiles: [app]
+    profiles: [app, step2]
     build:
       context: .
       dockerfile: services/profile/Dockerfile
@@ -33,13 +116,14 @@ services:
       redis: {condition: service_healthy}
     mem_limit: 256m
   gateway:
-    profiles: [app]
+    profiles: [app, step2]
     build:
       context: .
       dockerfile: services/gateway/Dockerfile
     image: idea-validator-gateway:${IMAGE_TAG:-foundation}
     environment:
       PROFILE_SERVICE_URL: http://profile:8000
+      ORCHESTRATOR_SERVICE_URL: http://orchestrator:8000
       GATEWAY_REQUESTS_PER_MINUTE: ${GATEWAY_REQUESTS_PER_MINUTE:-120}
     ports: ["127.0.0.1:${GATEWAY_PORT:-8000}:8000"]
     depends_on:
