@@ -55,6 +55,9 @@ in updated main. Each PR targets main and requires Mussa's review; Nisar does
 not merge his own work. The mock demo uses a separate knowledge schema and
 explicit synthetic card, preserves M2 data/contracts and produces no verdict.
 Step 2 implementation is ready for review; merge and team acceptance remain.
+Review PRs: #12 M5, #13 M6, #14 mock M10, #15 M3/integration, all requesting
+stackmussa. Local Trivy critical-vulnerability gates pass for all four new
+service images. Hosted checks run on each PR and remain separate from review.
 Source collection, ingestion/hybrid retrieval, training, real agents/verdicts,
 advanced operations and Step 3 remain unimplemented. Existing unrelated local
 audit/ignore edits are excluded. No separate completion report was created.
