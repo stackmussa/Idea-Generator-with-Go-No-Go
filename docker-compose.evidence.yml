@@ -1,0 +1,52 @@
+# Explicit live-evidence overlay; the default Step 2 mock profile stays unchanged.
+services:
+  knowledge-migrate:
+    profiles: [step2, evidence]
+  tool-live:
+    profiles: [evidence]
+    build:
+      context: .
+      dockerfile: services/tool_layer/Dockerfile
+    image: idea-validator-tools-live:${IMAGE_TAG:-foundation}
+    environment:
+      TOOL_MODE: live
+      TOOL_ALLOWED_DOMAINS: hacker-news.firebaseio.com,api.github.com,api.stackexchange.com
+      TOOL_TIMEOUT_SECONDS: 10
+      TOOL_REQUESTS_PER_MINUTE: 120
+      TOOL_DOMAIN_LIMITS: '{"api.github.com":6,"api.stackexchange.com":10,"hacker-news.firebaseio.com":120}'
+    mem_limit: 192m
+  knowledge-live:
+    profiles: [evidence]
+    build:
+      context: .
+      dockerfile: services/knowledge_base/Dockerfile
+    image: idea-validator-knowledge-live:${IMAGE_TAG:-foundation}
+    environment: &evidence-env
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-idea_validator}
+      POSTGRES_USER: ${POSTGRES_USER:-idea_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      VECTOR_STORE_URL: http://qdrant:6333
+      KNOWLEDGE_SEARCH_MODE: hybrid
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+    depends_on:
+      knowledge-migrate: {condition: service_completed_successfully}
+      qdrant: {condition: service_started}
+    mem_limit: 768m
+  ingest:
+    profiles: [evidence]
+    build:
+      context: .
+      dockerfile: jobs/ingestion/Dockerfile
+    image: idea-validator-ingest:${IMAGE_TAG:-foundation}
+    environment:
+      <<: *evidence-env
+      TOOL_SERVICE_URL: http://tool-live:8000
+    depends_on:
+      tool-live: {condition: service_healthy}
+      knowledge-migrate: {condition: service_completed_successfully}
+      qdrant: {condition: service_started}
+    volumes: ["./data/local:/app/data/local"]
+    mem_limit: 768m

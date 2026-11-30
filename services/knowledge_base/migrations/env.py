@@ -4,6 +4,7 @@ from alembic import context
 from sqlalchemy import URL, create_engine, text
 
 from services.knowledge_base.repository import Base
+from services.knowledge_base import ingest  # noqa: F401 -- register chunk/provenance models
 
 url = URL.create(
     "postgresql+psycopg",

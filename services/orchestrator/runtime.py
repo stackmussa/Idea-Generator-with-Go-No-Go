@@ -107,7 +107,9 @@ class Runtime:
                 run = await self.transition(run, "fetching")
                 fetched = await self.dependencies.fetch()
                 run = await self.transition(run, "retrieving")
-                evidence = await self.dependencies.search(SearchRequest(query=body.query))
+                evidence = await self.dependencies.search(
+                    SearchRequest(query=body.query, source="synthetic-demo")
+                )
                 run = await self.transition(run, "scoring")
                 idea = body.idea or IdeaInput(title="Synthetic discovery fixture", text=body.query)
                 score = await self.dependencies.score(
