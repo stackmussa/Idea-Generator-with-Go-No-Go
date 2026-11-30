@@ -25,7 +25,7 @@ def error_response(request: Request, status: int, code: ErrorCode, message: str)
 def configure_api(app: FastAPI) -> None:
     """Install before routes: document and emit one safe error contract."""
 
-    for status in (401, 403, 404, 409, 413, 422, 429, 500, 503):
+    for status in (401, 403, 404, 409, 413, 422, 429, 500, 502, 503):
         app.router.responses[status] = {"model": ErrorResponse}
 
     @app.middleware("http")

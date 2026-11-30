@@ -9,10 +9,15 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from shared.api import configure_api, error_response
+from services.gateway.middleware import RequestLimits
+from services.gateway.routes import router
 
 
 def create_app(
-    profile_url: str | None = None, transport: httpx.AsyncBaseTransport | None = None
+    profile_url: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    *,
+    rate_limit: int | None = None,
 ) -> FastAPI:
     """Create a gateway with a bounded internal HTTP client; never follow redirects."""
     upstream = profile_url or os.environ.get("PROFILE_SERVICE_URL") or "http://profile:8000"
@@ -31,8 +36,11 @@ def create_app(
             yield
 
     app = FastAPI(title="Idea Generator Gateway", version="0.1.0", lifespan=lifespan)
-
+    app.add_middleware(
+        RequestLimits, limit=rate_limit or int(os.getenv("GATEWAY_REQUESTS_PER_MINUTE", "120"))
+    )
     configure_api(app)
+    app.include_router(router)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

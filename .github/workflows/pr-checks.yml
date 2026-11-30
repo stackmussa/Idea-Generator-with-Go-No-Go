@@ -25,6 +25,25 @@ jobs:
         run: docker compose config --quiet
       - name: Validate versioned verdict configuration
         run: python -m json.tool config/verdict-v1.json > /dev/null
+      - name: Start Mussa's Step 2 services
+        env:
+          POSTGRES_PASSWORD: ci-validation-placeholder
+          IMAGE_TAG: ${{ github.sha }}
+        run: docker compose --profile app up -d --build --wait gateway
+      - name: Test real Postgres, Redis and gateway recovery
+        env:
+          POSTGRES_PASSWORD: ci-validation-placeholder
+          IMAGE_TAG: ${{ github.sha }}
+          TEST_DATABASE_URL: postgresql+psycopg://idea_app:ci-validation-placeholder@127.0.0.1:5432/idea_validator
+          TEST_REDIS_URL: redis://127.0.0.1:6379/15
+          GATEWAY_TEST_URL: http://127.0.0.1:8000
+        run: python -m pytest tests -q
+      - name: Stop application test services
+        if: always()
+        env:
+          POSTGRES_PASSWORD: ci-validation-placeholder
+          IMAGE_TAG: ${{ github.sha }}
+        run: docker compose --profile app stop
       - name: Check whitespace
         run: git diff --check
   image-security:
@@ -40,6 +59,11 @@ jobs:
           docker build -f services/gateway/Dockerfile -t gateway:${{ github.sha }} .
           docker image save -o output/security/ci/gateway.tar gateway:${{ github.sha }}
           docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --input /scan/gateway.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
+      - name: Build and scan M2
+        run: |
+          docker build -f services/profile/Dockerfile -t profile:${{ github.sha }} .
+          docker image save -o output/security/ci/profile.tar profile:${{ github.sha }}
+          docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --input /scan/profile.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
   secret-scan:
     runs-on: ubuntu-latest
     steps:

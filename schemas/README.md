@@ -6,8 +6,10 @@ do not copy them or maintain another handwritten JSON Schema. OpenAPI and
 HTTP error handling and request IDs for M1/M2.
 
 Status: `m1-m2.v1` adopted by Mussa under the user's 2026-11-29 authorization.
-Nisar review is required before merge. Models validate data, not authentication
-or persistence. HTTP tests use explicit fixtures, not a production account service.
+The user reports both teammates reviewed and accepted these contracts. Formal
+GitHub review/merge remains separate. Models validate data; M2 now implements
+authentication/persistence in services/profile. Contract fixtures remain distinct
+from real API/dependency tests.
 
 ## Profile from the official guide
 
@@ -68,7 +70,7 @@ Registration does not log in automatically; call /auth/login separately.
   409 conflict. Rate limiting and enumeration policy require service tests.
 - Caches must include owner/idea, profile_version and rubric_version as relevant.
   CacheVersions validates both versions. Change/invalidate keys on update, bound
-  TTL. No actual Redis client, expiry enforcement or cache is claimed here.
+  TTL. Redis session/cache behavior is now implemented and tested in services/profile.
 
 ## Errors and request context
 
@@ -94,7 +96,7 @@ and service work. CORS/proxy trust must be configured deliberately later.
 IdeaInput/IdeaResponse/IdeaVersionResponse define initial idea/version shapes:
 title max 160 and nonblank text max 10,000; source own/generated. Ownership,
 identity/version/timestamps server-owned; generated writes require trusted
-workflow integration. No idea endpoint or database is implemented by these models.
+workflow integration. The models alone do not implement storage; services/profile now provides owned idea/version persistence.
 
 Nisar can import StudentProfileResponse and error conventions directly. Shared
 changes require producer/consumer review. Evidence/card/scorer, run/events,
@@ -114,3 +116,14 @@ The guide specifies fields/capabilities. UUIDs, full PUT semantics, case-insensi
 accounts, bounds, Argon2id and opaque Redis sessions are adopted implementation
 choices. Nisar must review them and both laptops should run contract tests before
 merge. Review is not presumed from Mussa's implementation authorization.
+
+## Step 2 additive endpoints
+
+POST /ideas (201 IdeaResponse), GET /ideas (200 list[IdeaResponse]), and
+GET/POST /ideas/{id}/versions use the authenticated owner. Version POST accepts
+the new IdeaVersionInput {"text":"..."} and returns 201 IdeaVersionResponse.
+This is append-only text persistence, not M11 what-if execution. GET pagination:
+limit default 20, range 1-100; offset >=0. Generated-source writes are forbidden
+on this public route until a trusted workflow path is implemented. Gateway may
+return 502 dependency_unavailable if M2 violates its response contract; it never
+forwards redirects or extra private fields. See services/profile/README.md.
