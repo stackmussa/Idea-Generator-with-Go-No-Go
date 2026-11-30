@@ -42,3 +42,5 @@ Mussa PRs #5, #6, #7 reviewed and merged by malik-nisarahmad in order after all 
 | Date | Owner/feature | AI assistance | Verification/review |
 |---|---|---|---|
 | 2026-11-30 | Nisar / IG-05 (#8) | Controlled fetch contract, exact allow-list, public DNS pinning, time/size/rate bounds and mock mode; separate service/image/tests | Foundation tests run before commit; Mussa review required; no source connectors or full sanitization |
+
+| 2026-11-30 | Nisar / IG-07 (#9) | Canonical evidence/card contracts, separate knowledge schema/migration, repository and basic lexical search API, explicit synthetic seed and vector readiness boundary | Storage/attribution/filter tests run; no ingestion/hybrid/embedding implementation or real collection |
