@@ -184,3 +184,15 @@ training or verdict implementation was started. Publication, protected CI,
 counterpart PR review and merge are still pending explicit push authorization
 under the development guide. Neither saved-account access nor these tests mean
 either teammate personally reviewed the AI-authored code/relevance judgments.
+
+
+Publication update (2026-12-01): the user explicitly approved pushing both Step 3
+branches and opening counterpart-review PRs, leaving them unmerged. Published
+[Nisar #18](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/pull/18)
+under malik-nisarahmad (issue #17; reviewer stackmussa), then
+[Mussa/shared #20](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/pull/20)
+under stackmussa (issue #19; reviewer malik-nisarahmad). PR #20 depends on #18;
+review/merge #18 first, then update/recheck #20 under protected main. Hosted CI
+results are tracked on the PRs. No review approval or merge is implied by this
+publication. Main protection and unrelated local files are unchanged. Final
+committed-tree secret scanning passed; raw corpus/credentials remain excluded.
