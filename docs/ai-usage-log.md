@@ -93,3 +93,43 @@ RAG ingestion/hybrid search, real agents, training, verdict engine, UI and full
 delivery remain pending. Both people should pull main on their own laptops and
 read the service/contract documentation; testing on a second physical laptop
 and personal understanding are not claimed by an account review.
+
+
+## Nisar Step 3 implementation — 2026-11-30
+
+User request: implement only Nisar's Step 3 tasks from the team workflow. Codex
+used Nisar's active account/Git identity and a branch based on updated main.
+No M7 classification/trend/gap work or later-stage agents/training/verdicts were
+implemented. Existing audit/checklist/ignore edits are excluded from commits.
+
+| Responsibility | Implemented evidence / remaining review |
+|---|---|
+| Three permitted public connectors | Official HN Firebase and GitHub REST, plus Stack Exchange public question metadata; policy/attribution documented in jobs/ingestion/README.md |
+| All evidence egress through M5 | Connectors invoke only internal /fetch; M5 retains allow-list, public DNS/TLS pinning and bounds |
+| Rates/cache/backoff/cleaning | Actual-attempt per-domain rates, bounded TTL cache, robots wildcard rules, server backoff and active HTML/common instruction removal; heuristic cleaning is not complete M12 defense |
+| Canonical cards and provenance | Existing IdeaCard/EvidenceItem contracts reused, unknown business fields labelled unverified, source URL/date/license attribution retained |
+| Dedupe/chunk/embed/index | URL/content dedupe, origins/chunks migration, exact overlapping quotes, deterministic corpus-trained LSA vectors in Qdrant; ADR 004 records tradeoffs |
+| Hybrid/filter/rerank | BM25 + dense candidates, reciprocal rank fusion, phrase/token reranking, date/source/source-tag filters; live /stats covers freshness and source/tag counts |
+| Retrieval tests | 20 authored synthetic query/hard-negative cases plus 20 source-backed live queries; labels AI-authored and human review pending; measured live limitations in eval/README.md |
+
+Collection completed: 1546 real cards (GitHub 156, Stack Exchange 1250, Hacker
+News 140). No source failures in the final source runs. Snapshot restored with
+minimum 1500/three-source gate: inserted 0, updated 0, duplicates 1546. The
+attributed snapshot/manifest are local under ignored data/local, not Git.
+
+Real hybrid API and Qdrant round-trip passed. Full real-container suite passed
+119 tests before the final focused backoff test was added; final verification
+is recorded below. Ruff, strict mypy, pip check and Compose/config checks passed.
+The new locked dependency image passed the Trivy critical-vulnerability gate.
+Live retrieval Recall@5=.75 and MRR@5=.6042; keyword .75/.6583, vector .60/.4542.
+Do not claim hybrid is better from this result or copy the guide's example metrics.
+
+Initial blockers corrected: HN robots wildcard rules unsupported by Python's
+basic parser; Docker IPv6 resolution without an IPv6 route; Stack Exchange's
+explicit missing /robots.txt API method; job CLI entrypoint. Final protections
+are documented and tested, never treated as proof of later network policies.
+Step 3 code is implemented locally; counterpart review and any publication/merge
+remain separate. Mussa's M7 and the joint niche/trend-evidence checkpoint remain
+pending. Both people still need to review AI-authored relevance labels personally.
+
+Final Step 3 verification: 120 tests passed with actual Compose/Postgres/Redis/Qdrant services, including the final backoff case; Ruff and strict mypy (54 files) passed, pip check and Compose overlay validation passed. Existing Starlette/httpx deprecation warning remains non-failing. The branch is committed locally; publication requires the explicit push authorization described by the development guide.
