@@ -13,6 +13,7 @@ Record every later use and corrections. Contribution records and signatures must
 | Date | Feature / owner | AI-assisted work | Verification and review state |
 |---|---|---|---|
 | 2026-11-29 | IG-01 / Mussa Raza (GitHub issue #3) | User authorized FastAPI/Pydantic and practical M1/M2 contracts; Codex drafted canonical models, error handlers, contract fixtures/tests, dependency lock and endpoint/decision docs | 37 tests pass on Windows and Ubuntu; Ruff passes; Windows mypy/pip check pass; Nisar/human review pending; auth/storage are not implemented by schema tests |
+| 2026-11-29 | IG-03 startup/health / Mussa Raza (GitHub issue #2) | Codex drafted FastAPI entry point, configured upstream readiness, shared errors, independent health tests and non-root Dockerfile | 46 combined tests pass on Windows after OpenAPI regression test; Ruff/mypy pass; image built and smoke-tested: health 200, missing M2 readiness 503, UID 10001; critical scan passes; business routes remain pending |
 
 Current sequence: M1/M2 contracts first, then separately reviewed gateway and
 database/profile/session features. No M3/M5/M6/M10 implementation is included.
