@@ -35,3 +35,10 @@ Handoff: Mussa's Step 2 implementation is complete locally on the dependent
 feature branches. Existing commits are preserved, new work is committed by
 feature. No main bypass, GitHub merge or Nisar implementation is authorized by
 this progress entry. Product completion and formal PR/CI review are separate.
+
+## Nisar Step 2 (2026-11-30)
+Mussa PRs #5, #6, #7 reviewed and merged by malik-nisarahmad in order after all checks passed. Branches #6/#7 updated with main and rechecked; no protection bypass. Existing unrelated audit/ignore edits preserved.
+
+| Date | Owner/feature | AI assistance | Verification/review |
+|---|---|---|---|
+| 2026-11-30 | Nisar / IG-05 (#8) | Controlled fetch contract, exact allow-list, public DNS pinning, time/size/rate bounds and mock mode; separate service/image/tests | Foundation tests run before commit; Mussa review required; no source connectors or full sanitization |
