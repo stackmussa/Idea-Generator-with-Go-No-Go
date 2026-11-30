@@ -61,3 +61,35 @@ service images. Hosted checks run on each PR and remain separate from review.
 Source collection, ingestion/hybrid retrieval, training, real agents/verdicts,
 advanced operations and Step 3 remain unimplemented. Existing unrelated local
 audit/ignore edits are excluded. No separate completion report was created.
+
+
+## Shared Step 2 acceptance — 2026-11-30
+
+At the user's explicit request, Codex reviewed Nisar's #12/#13/#14/#15 through
+Mussa's saved GitHub account (stackmussa). These are AI-assisted account reviews,
+not evidence that either person independently performed a manual review.
+All four PRs are merged in dependency order. Each dependency update passed the
+required foundation, image-security and secret-scan checks before merge; main
+protection was unchanged. One stale-head merge attempt was rejected by GitHub,
+then the fresh head was checked and reviewed before the successful merge.
+
+| Step 2 responsibility | State / evidence |
+|---|---|
+| Mussa: M1/M2 routes, profile/database/sessions | Merged #5-#7; existing regression checks retained |
+| Nisar: M5/M6/mock M10/M3 | Reviewed through Mussa's account; merged #12-#15 |
+| Together: connect services with agreed contracts | Complete in #15: M1/M2 authentication -> M3 -> M5/M6 -> mock M10 -> M1 polling result |
+| Together: basic mock end-to-end test | Complete: both Discover and Validate pass tests/test_step2_workflow_stack.py using actual Compose services and synthetic evidence |
+
+Independent acceptance rerun: 107 tests passed against real containers; Ruff
+and mypy (41 source files) passed. The merged code has the same tree as the
+locally tested integration. Review covered ownership checks, safe dependency
+failures, mock/abstention labels, separate knowledge schema and scope limits.
+No additional feature implementation was needed to meet the two shared tasks.
+This documentation update is authored under Mussa's identity with AI assistance;
+its counterpart account review is recorded separately in the PR, not presumed.
+
+Step 2's runnable foundation gate is satisfied. Step 3 and later collection,
+RAG ingestion/hybrid search, real agents, training, verdict engine, UI and full
+delivery remain pending. Both people should pull main on their own laptops and
+read the service/contract documentation; testing on a second physical laptop
+and personal understanding are not claimed by an account review.
