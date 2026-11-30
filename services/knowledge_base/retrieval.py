@@ -14,19 +14,11 @@ from sklearn.feature_extraction.text import TfidfVectorizer  # type: ignore[impo
 from sklearn.preprocessing import normalize  # type: ignore[import-untyped]
 
 from shared.evidence import EvidenceItem, IdeaCard, SearchRequest, SearchResponse
+from shared.text import chunks as chunks
 
 
 def tokens(text: str) -> list[str]:
     return re.findall(r"\b\w{2,}\b", text.casefold())
-
-
-def chunks(text: str, size: int = 180, overlap: int = 30) -> list[str]:
-    # Word offsets retain exact source substrings, including original whitespace.
-    offsets = list(re.finditer(r"\S+", text))
-    return [
-        text[offsets[i].start() : offsets[min(i + size, len(offsets)) - 1].end()]
-        for i in range(0, len(offsets), size - overlap)
-    ]
 
 
 class HybridIndex:

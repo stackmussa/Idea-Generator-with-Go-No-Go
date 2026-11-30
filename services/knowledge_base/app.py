@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -15,6 +15,9 @@ from services.knowledge_base.repository import Card, PostgresCards
 from shared.evidence import IdeaCard
 from shared.api import configure_api, error_response
 from shared.evidence import SearchRequest, SearchResponse
+from shared.niches import CardPage, NicheAssignments
+from services.knowledge_base.classifications import Classification, enrich
+from shared.text import card_content_hash as content_hash
 
 
 def create_app(
@@ -97,6 +100,7 @@ def create_app(
                 IdeaCard.model_validate(row.payload)
                 for row in session.scalars(select(Card).order_by(Card.id))
             ]
+            cards = enrich(session, cards)
         if not cards:
             return SearchResponse(items=[], method="bm25_lsa_rrf_rerank_v1")
         key = hashlib.sha256(
@@ -122,6 +126,69 @@ def create_app(
             return error_response(
                 request, 503, "dependency_unavailable", "Search index is not ready"
             )
+
+    @app.get("/cards", response_model=CardPage)
+    def cards_page(
+        request: Request,
+        offset: int = Query(0, ge=0, le=20000),
+        limit: int = Query(200, ge=1, le=200),
+        source: str | None = Query(None, min_length=1, max_length=500),
+    ) -> CardPage | JSONResponse:
+        import hashlib
+
+        with Session(request.app.state.engine) as session:
+            rows = list(session.scalars(select(Card).order_by(Card.id).limit(20001)))
+        if len(rows) > 20000:
+            return error_response(
+                request, 503, "dependency_unavailable", "Corpus exceeds the analysis bound"
+            )
+        cards = [IdeaCard.model_validate(row.payload) for row in rows]
+        cards = [c for c in cards if not c.synthetic and (not source or c.source == source)]
+        revision = hashlib.sha256(
+            "\n".join(c.model_dump_json() for c in cards).encode()
+        ).hexdigest()
+        return CardPage(
+            items=cards[offset : offset + limit], total=len(cards), offset=offset, revision=revision
+        )
+
+    @app.post("/classifications", response_model=None)
+    def classifications(body: NicheAssignments, request: Request) -> dict[str, int] | JSONResponse:
+        with Session(request.app.state.engine) as session:
+            current = cards_page(request, 0, 200, body.source)
+            if isinstance(current, JSONResponse):
+                return current
+            if current.revision != body.revision:
+                return error_response(request, 409, "conflict", "Corpus changed; repeat analysis")
+            ids = [assignment.card_id for assignment in body.assignments]
+            if len(ids) != len(set(ids)) or len(ids) != current.total:
+                return error_response(
+                    request, 422, "validation_error", "Complete unique assignments required"
+                )
+            rows = {row.id: row for row in session.scalars(select(Card).where(Card.id.in_(ids)))}
+            labels = {row.card_id: row for row in session.scalars(select(Classification))}
+            for assignment in body.assignments:
+                row = rows.get(assignment.card_id)
+                if row is None:
+                    return error_response(
+                        request, 409, "conflict", "Corpus changed; repeat analysis"
+                    )
+                card = IdeaCard.model_validate(row.payload)
+                if (
+                    card.synthetic
+                    or (body.source and card.source != body.source)
+                    or content_hash(card) != assignment.content_hash
+                ):
+                    return error_response(
+                        request, 409, "conflict", "Card content changed; repeat analysis"
+                    )
+                label = labels.get(card.id)
+                if label is None:
+                    label = Classification(card_id=card.id)
+                    session.add(label)
+                label.content_hash, label.version = assignment.content_hash, body.version
+                label.niches = list(dict.fromkeys(assignment.niches))
+            session.commit()
+        return {"assigned": len(body.assignments)}
 
     @app.get("/stats")
     def stats(request: Request) -> dict[str, object]:
