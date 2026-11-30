@@ -88,3 +88,22 @@ niche classification or trend/gap analysis is inferred from them.
 Default Step 2 remains mock/basic, with synthetic-only runtime retrieval. The
 hybrid service is internal and opted into explicitly. See ADR 004 for limitations
 and jobs/ingestion/README.md for policies, snapshots and repeatable commands.
+
+
+## Mussa and shared Step 3 implementation checkpoint (2026-12-01)
+
+M7 is a separate service/image with rule-based named niche classification,
+complete-month publication series, least-squares slopes and conservative
+rising/flat/saturated/insufficient_data labels. Explicit quoted need signals
+produce cited investigation candidates. M8 idea generation is not implemented.
+M7 reads M6's stable, paginated canonical cards and stores snapshots, niche/card
+relationships and monthly statistics in its own niche_analysis schema.
+
+M1 POST /niches/analyze authenticates via M2 and forwards validated inputs to M7.
+M7 publishes versioned content-hash-bound labels to M6; knowledge.classifications
+keeps them separate from source tags. M6 joins only current labels for niche
+filters, rebuilding its matching vector generation as needed. The evidence
+stack adds no public internal ports or external M7 calls. All outputs retain
+corpus revision, member IDs and exact chunk citations for the shared lineage gate.
+Current evidence is a biased one-time sample, so no market-trend certainty is
+claimed; sparse real trends abstain even though controlled trend tests pass.

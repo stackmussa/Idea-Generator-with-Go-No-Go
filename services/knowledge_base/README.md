@@ -52,3 +52,13 @@ latest fetch and a 90-day freshness count. Index build/search failure returns
 503, never a fabricated hit. knowledge-live needs up to 768 MiB; stop Minikube
 on this laptop while using Compose. The migration adds origins/chunks only in
 the knowledge schema, preserving M2's tables and migration history.
+
+
+M7's additive boundary is GET /cards (bounded non-synthetic pages with corpus
+revision) and POST /classifications (complete versioned assignments guarded by
+revision/content hashes). Migration 0003_labels adds knowledge.classifications
+only. The internal API is not host-published. Source tags stay in canonical
+cards; current derived labels are joined into search metadata. Stale card hashes
+or rule versions are ignored, so re-run M7 after changing the corpus. Both lexical
+and hybrid niche filters honor these labels. Tests cover stale writes, stale
+label exclusion and exact citation reuse. See services/niche_analyst/README.md.

@@ -32,7 +32,7 @@ Repository-local Git identity configured from verified GitHub account, using nor
 Jenkinsfile provides checkout, SHA-tagged infrastructure build/critical scan and foundation validation. A Jenkins controller/agent with Docker and Python 3.12, registry credentials and cluster credentials must be provisioned when delivery is implemented. No Jenkins run is claimed. Full application CI/deploy/nightly evaluation deliberately waits for real services and labelled baselines. GitHub Projects inspection is optional and unavailable without read:project scope; no scopes expanded.
 
 
-## Shared Step 2 acceptance — 2026-11-30
+## Shared Step 2 acceptance â€” 2026-11-30
 
 Mussa's #5-#7 and Nisar's #12-#15 are merged under protected checks. Codex reran
 107 tests successfully with real Postgres/Redis/M1/M2/M3/M5/M6/mock M10 services;
@@ -49,3 +49,22 @@ repeat the real-container suite. Results do not verify real evidence collection,
 model quality, final verdicts, product UI or later-stage deployment. No second
 physical laptop was tested. Reviews performed by Codex through saved accounts
 are recorded as AI-assisted in the existing AI-use log.
+
+
+## Step 3 joint technical acceptance - 2026-12-01
+
+134 tests passed with actual services, including the collected 1546-card,
+three-source corpus. The gateway/M7/M6 path produced named niche memberships,
+monthly series and cited gap candidates; all memberships, monthly counts,
+source URLs and exact chunk quotes were checked against stored cards. Saved SQL
+analysis snapshots and repeats agreed. Derived-niche retrieval and stale-label
+invalidation were verified; M1/M2 and Step 2 mock regressions still pass.
+Ruff/mypy (67 files), pip check, configuration/Compose and whitespace checks pass;
+M7 image health/readiness and the Trivy critical gate pass.
+
+Current sample: 1185 classified, 361 unclassified, one single-observation cost
+candidate. Sparse trends correctly return insufficient_data. Synthetic tests
+cover rising/flat/saturated branches. Counts and citations passing do not verify
+market demand or future growth. Source/relevance-label bias remains documented
+in eval/README.md. Local implementation is ready; publication/review/merge are
+separate workflow gates and have not been presumed complete.

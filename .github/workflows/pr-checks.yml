@@ -29,11 +29,11 @@ jobs:
         run: docker compose -f docker-compose.yml -f docker-compose.evidence.yml --profile evidence config --quiet
       - name: Validate versioned verdict configuration
         run: python -m json.tool config/verdict-v1.json > /dev/null
-      - name: Start the Step 2 foundation services
+      - name: Start foundation and Step 3 integration services
         env:
           POSTGRES_PASSWORD: ci-validation-placeholder
           IMAGE_TAG: ${{ github.sha }}
-        run: docker compose --profile step2 up -d --build --wait gateway orchestrator
+        run: docker compose -f docker-compose.yml -f docker-compose.evidence.yml --profile step2 --profile evidence up -d --build --wait gateway orchestrator niche-analyst
       - name: Test real Postgres, Redis and gateway recovery
         env:
           POSTGRES_PASSWORD: ci-validation-placeholder
@@ -43,13 +43,14 @@ jobs:
           GATEWAY_TEST_URL: http://127.0.0.1:8000
           STEP2_GATEWAY_URL: http://127.0.0.1:8000
           EVIDENCE_VECTOR_URL: http://127.0.0.1:6333
+          NICHE_GATEWAY_URL: http://127.0.0.1:8000
         run: python -m pytest tests eval/retrieval -q
       - name: Stop application test services
         if: always()
         env:
           POSTGRES_PASSWORD: ci-validation-placeholder
           IMAGE_TAG: ${{ github.sha }}
-        run: docker compose --profile step2 stop
+        run: docker compose -f docker-compose.yml -f docker-compose.evidence.yml --profile step2 --profile evidence stop
       - name: Check whitespace
         run: git diff --check
   image-security:
@@ -72,7 +73,7 @@ jobs:
           docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --input /scan/profile.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
       - name: Build and scan Nisar's foundation images
         run: |
-          for service in tool_layer knowledge_base scorer orchestrator; do
+          for service in tool_layer knowledge_base scorer orchestrator niche_analyst; do
             docker build -f services/$service/Dockerfile -t $service:${{ github.sha }} .
             docker image save -o output/security/ci/$service.tar $service:${{ github.sha }}
             docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --input /scan/$service.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress

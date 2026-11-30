@@ -2,7 +2,7 @@
 
 Nisar's scope: official API connectors -> M5 -> canonical IdeaCard -> PostgreSQL
 knowledge schema -> exact overlapping chunks -> LSA embeddings -> Qdrant.
-Mussa's M7 classification/trends/gaps and later agents are not implemented.
+Mussa's M7 classification/trends/gaps are now implemented in the separate niche_analyst service; later agents remain unimplemented.
 Source tags are retained as supplied; they are not M7 classifications. Unknown
 customer/problem fields are explicitly unverified rather than invented.
 
@@ -79,3 +79,10 @@ To verify the corpus-size gate and restore idempotence, build the latest ingest
 image and run --restore --minimum-cards 1500. This exits nonzero unless at least
 1500 real cards from three sources remain. Repeated restores never inflate the
 card count. Collection/indexing failures exit nonzero and preserve earlier data.
+
+
+M7 integration: source tags remain unchanged. Derived M7 labels are stored in a
+separate table with a content hash and version; live retrieval can filter by
+either valid derived niches or source tags. After new/changed card ingestion,
+repeat POST /niches/analyze to refresh derived labels. Exact quote IDs use the
+shared chunk function in shared/text.py. See the M7 README for joint acceptance.

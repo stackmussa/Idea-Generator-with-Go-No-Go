@@ -63,7 +63,7 @@ advanced operations and Step 3 remain unimplemented. Existing unrelated local
 audit/ignore edits are excluded. No separate completion report was created.
 
 
-## Shared Step 2 acceptance — 2026-11-30
+## Shared Step 2 acceptance â€” 2026-11-30
 
 At the user's explicit request, Codex reviewed Nisar's #12/#13/#14/#15 through
 Mussa's saved GitHub account (stackmussa). These are AI-assisted account reviews,
@@ -95,7 +95,7 @@ read the service/contract documentation; testing on a second physical laptop
 and personal understanding are not claimed by an account review.
 
 
-## Nisar Step 3 implementation — 2026-11-30
+## Nisar Step 3 implementation â€” 2026-11-30
 
 User request: implement only Nisar's Step 3 tasks from the team workflow. Codex
 used Nisar's active account/Git identity and a branch based on updated main.
@@ -133,3 +133,54 @@ remain separate. Mussa's M7 and the joint niche/trend-evidence checkpoint remain
 pending. Both people still need to review AI-authored relevance labels personally.
 
 Final Step 3 verification: 120 tests passed with actual Compose/Postgres/Redis/Qdrant services, including the final backoff case; Ruff and strict mypy (54 files) passed, pip check and Compose overlay validation passed. Existing Starlette/httpx deprecation warning remains non-failing. The branch is committed locally; publication requires the explicit push authorization described by the development guide.
+
+
+## Mussa and shared Step 3 completion - 2026-12-01
+
+User request: implement Mussa's Step 3 only, then complete the shared Step 3
+work. Codex implemented under Mussa's verified Git identity on the dependent
+codex/step3-niches-and-integration branch, preserving Nisar's three unpublished
+Step 3 commits. Mussa's saved CLI account is active. These are AI-assisted
+implementation/test records, not claims of independent personal human review.
+Existing unrelated audit/checklist/ignore edits remain excluded.
+
+| Responsibility | State and evidence |
+|---|---|
+| Mussa: niche classification | Implemented M7 m7-rules-v1.1; named, explainable multi-label groups, unmatched records explicitly unclassified |
+| Mussa: store niches/card relationships | Independent niche_analysis migration and analyses/niches/memberships/monthly_stats tables; stable revision/parameter-bound analysis IDs and repeatable snapshots |
+| Mussa: monthly statistics/trends | Complete calendar-month series and source breakdowns, OLS slopes, conservative rising/flat/saturated rules plus insufficient_data; thresholds and source bias documented |
+| Mussa: cited gaps/opportunities | Explicit quoted need signals only; single/recurring observation status; no generated ideas or unsupported absence claims |
+| Together: M6/M7 contracts | Stable non-synthetic card pages, guarded classification writes, derived labels stored separately and ignored after content/version changes |
+| Together: retrieval integration | M6 lexical/hybrid filters accept current M7 niche labels without changing source tags, IDs or text |
+| Together: gateway/service/data test | Authenticated M1 -> M7 -> M6 -> real SQL; checked every returned membership, monthly count and cited chunk against the corpus; SQL snapshots and repeated requests agree |
+
+Final verification: all 134 tests passed with actual Compose/Postgres/Redis/Qdrant
+services and STEP3_REAL_CORPUS enabled. The real shared gate required >=1500
+cards and >=3 sources. Controlled histories exercised rising/flat/saturated;
+real data was not forced into those labels. Ruff, strict mypy (67 source files),
+pip check, Compose overlay/config and whitespace checks passed. M7's pinned,
+non-root image built, passed health/readiness and the Trivy critical gate.
+Existing Starlette/httpx deprecation warning remains non-failing.
+
+Live as_of=2026-12-01 result: 1546 real cards from GitHub 156, Stack Exchange 1250
+and HN 140. Classified 1185, unclassified 361. One cost gap candidate is supported
+by one real quoted observation. All nine returned groups (including unclassified)
+abstain on trends for insufficient dated coverage. This is expected for the
+biased one-time snapshot, not proof that niches have no growth/opportunities.
+Real hybrid search using the derived developer_tools label also returned valid
+source-backed results. Joint fixture records/accounts were removed after testing;
+the real corpus and its saved analysis remain. Nisar's measured live retrieval
+limits (.75 Recall@5, .6042 MRR@5) and pending human relevance-label review remain.
+
+A calendar fixture initially used May-October while comparing June-November;
+the fixture was corrected, not the production coverage rule. The initial narrow
+vocabulary left most programming-tagged records unmatched; the final version
+recognizes explicit language/tool terms, including punctuation in C++/C#.
+Rule versions are shared by producer/consumer and analysis identity.
+
+Technical Step 3 acceptance is complete locally: collection/retrieval plus M7
+and the joint real-evidence linkage gate. No Step 4 agents, debate, real scoring,
+training or verdict implementation was started. Publication, protected CI,
+counterpart PR review and merge are still pending explicit push authorization
+under the development guide. Neither saved-account access nor these tests mean
+either teammate personally reviewed the AI-authored code/relevance judgments.

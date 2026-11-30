@@ -50,3 +50,39 @@ services:
       qdrant: {condition: service_started}
     volumes: ["./data/local:/app/data/local"]
     mem_limit: 768m
+  niche-analyst:
+    profiles: [evidence]
+    build:
+      context: .
+      dockerfile: services/niche_analyst/Dockerfile
+    image: idea-validator-niches:${IMAGE_TAG:-foundation}
+    environment: &niche-env
+      KNOWLEDGE_SERVICE_URL: http://knowledge-live:8000
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-idea_app}
+      POSTGRES_DB: ${POSTGRES_DB:-idea_validator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    depends_on:
+      knowledge-live: {condition: service_healthy}
+      niche-migrate: {condition: service_completed_successfully}
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=5)"]
+      interval: 5s
+      timeout: 6s
+      retries: 20
+  niche-migrate:
+    profiles: [evidence]
+    build:
+      context: .
+      dockerfile: services/niche_analyst/Dockerfile
+    image: idea-validator-niches:${IMAGE_TAG:-foundation}
+    environment: *niche-env
+    depends_on:
+      postgres: {condition: service_healthy}
+    command: [python, -m, alembic, -c, services/niche_analyst/alembic.ini, upgrade, head]
+    mem_limit: 128m
+  gateway:
+    environment:
+      NICHE_SERVICE_URL: http://niche-analyst:8000

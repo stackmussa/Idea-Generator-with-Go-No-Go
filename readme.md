@@ -66,4 +66,13 @@ Nisar Step 3 evidence pipeline: see [collection and source policy](jobs/ingestio
 and [evaluation](eval/README.md). The explicit evidence overlay supports three
 public API sources, repeatable ingestion, exact chunk citations, BM25/LSA hybrid
 retrieval and reranking. The default Step 2 profile remains a synthetic demo.
-Mussa's M7 classification/trends/gaps are not part of this implementation.
+Mussa's M7 and the shared evidence integration are implemented on the dependent Step 3 branch; see services/niche_analyst/README.md. Publication/review remain separate from local implementation.
+
+
+Step 3 shared analysis: [M7 API, trend rules and verification](services/niche_analyst/README.md).
+Use the evidence overlay plus step2 profile to run the authenticated gateway,
+M7 and M6 together. POST /niches/analyze returns stored named niches, monthly
+observations and exact evidence-linked gap candidates. Source-biased/sparse data
+produces insufficient_data; a candidate is not a proven market opportunity.
+The collected local corpus has 1546 real cards from three sources. Step 4 remains
+unimplemented. Review/publication status is recorded in the existing AI/progress log.

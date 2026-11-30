@@ -158,3 +158,23 @@ fixed 2.5/0.1 with mock=true and model=mock-step2@v1.
 FoundationResult always labels stage=step2_foundation and mock=true. Empty
 retrieval is valid. All endpoints reuse shared.api safe errors and request IDs.
 See service READMEs for configured limits, assumptions and later-work boundaries.
+
+
+## Step 3 M6/M7 additions
+
+shared/niches.py is the additive canonical contract. CardPage carries at most 200
+IdeaCards, total/offset and SHA-256 corpus revision; M6 GET /cards excludes synthetic
+records. NicheRequest accepts as_of/months/source/niche. POST /niches/analyze is
+M1's authenticated facade for internal M7 POST /analyze. NicheAnalysis includes
+analysis_id, rule version, revision, named groups/member IDs, monthly source
+counts, slope, conservative trend label, and cited GapCandidate records.
+Shared schemas reject unknown inputs, invalid date/month ranges, mismatched
+member counts, synthetic/out-of-group citations and inconsistent totals.
+
+M7 publishes NicheAssignments through internal M6 POST /classifications, using
+original-card content hashes and the exact corpus revision. Complete unique
+assignments are required; stale updates return 409. Derived labels are stored
+separately and ignored after card content/rule version changes. Existing search
+contracts now filter by supplied tags or current M7 labels; quoted text/IDs stay
+unchanged. No public upstream URL, user ID or service selection is accepted.
+See M7 README for thresholds, storage/migrations, bounds and interpretation.
