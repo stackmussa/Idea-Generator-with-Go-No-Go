@@ -1,0 +1,146 @@
+{
+  "label_review": "AI-authored against public source metadata; teammate review pending",
+  "scope": "20 GitHub-focused queries; not balanced across sources",
+  "cases": [
+    {
+      "query": "tutorials for building my own programming tools from scratch",
+      "relevant_ids": [
+        "github_8888ee8e189cc386e626b600"
+      ],
+      "source_url": "https://github.com/codecrafters-io/build-your-own-x"
+    },
+    {
+      "query": "free interactive coding education curriculum",
+      "relevant_ids": [
+        "github_92514169af51c6f0392f438d"
+      ],
+      "source_url": "https://github.com/freeCodeCamp/freeCodeCamp"
+    },
+    {
+      "query": "find free programming books",
+      "relevant_ids": [
+        "github_1d276121b37df27a832f0683"
+      ],
+      "source_url": "https://github.com/EbookFoundation/free-programming-books"
+    },
+    {
+      "query": "learn to design scalable systems for technical interviews",
+      "relevant_ids": [
+        "github_025c7370ed558498c40125a3"
+      ],
+      "source_url": "https://github.com/donnemartin/system-design-primer"
+    },
+    {
+      "query": "computer science study plan for coding interviews",
+      "relevant_ids": [
+        "github_30b001a0194f93a5d134c360"
+      ],
+      "source_url": "https://github.com/jwasham/coding-interview-university"
+    },
+    {
+      "query": "applications I can self host on my own server",
+      "relevant_ids": [
+        "github_6c3e6a143189e9f5007c000c"
+      ],
+      "source_url": "https://github.com/awesome-selfhosted/awesome-selfhosted"
+    },
+    {
+      "query": "curated useful Python frameworks and libraries",
+      "relevant_ids": [
+        "github_024b2e1edc887ebe406d0be8"
+      ],
+      "source_url": "https://github.com/vinta/awesome-python"
+    },
+    {
+      "query": "implementations of algorithms in Python",
+      "relevant_ids": [
+        "github_18eb05159dd8967317b1cfc7"
+      ],
+      "source_url": "https://github.com/TheAlgorithms/Python"
+    },
+    {
+      "query": "workflow automation platform with integrations",
+      "relevant_ids": [
+        "github_b9020e683ac5d66e00779b50"
+      ],
+      "source_url": "https://github.com/n8n-io/n8n"
+    },
+    {
+      "query": "command line video and audio downloading",
+      "relevant_ids": [
+        "github_9ddcad90d569762e17c0b732"
+      ],
+      "source_url": "https://github.com/yt-dlp/yt-dlp"
+    },
+    {
+      "query": "complete free computer science education",
+      "relevant_ids": [
+        "github_031bdd0f8dc9fc918c7aca31"
+      ],
+      "source_url": "https://github.com/ossu/computer-science"
+    },
+    {
+      "query": "convert documents and files into Markdown",
+      "relevant_ids": [
+        "github_d022c0a0e9d482cfc6e82318"
+      ],
+      "source_url": "https://github.com/microsoft/markitdown"
+    },
+    {
+      "query": "extensible source code editor",
+      "relevant_ids": [
+        "github_d8c032c45073f18c28a08590"
+      ],
+      "source_url": "https://github.com/microsoft/vscode"
+    },
+    {
+      "query": "run large language models locally",
+      "relevant_ids": [
+        "github_1a3247ffe932558dc65edc05"
+      ],
+      "source_url": "https://github.com/ollama/ollama"
+    },
+    {
+      "query": "templates for git ignore files",
+      "relevant_ids": [
+        "github_64382cfffd79dd7792cc279f"
+      ],
+      "source_url": "https://github.com/github/gitignore"
+    },
+    {
+      "query": "display and control an Android device",
+      "relevant_ids": [
+        "github_7750c0504df84fcc58e5eae7"
+      ],
+      "source_url": "https://github.com/Genymobile/scrcpy"
+    },
+    {
+      "query": "draw diagrams with a hand drawn whiteboard style",
+      "relevant_ids": [
+        "github_0ab7e5ece21094424d9f09a8"
+      ],
+      "source_url": "https://github.com/excalidraw/excalidraw"
+    },
+    {
+      "query": "self hosted photo and video management",
+      "relevant_ids": [
+        "github_8280fbe768ad19bdf0e2d747"
+      ],
+      "source_url": "https://github.com/immich-app/immich"
+    },
+    {
+      "query": "robust speech recognition and transcription",
+      "relevant_ids": [
+        "github_9bbf96999055f3204ec5fb49"
+      ],
+      "source_url": "https://github.com/openai/whisper"
+    },
+    {
+      "query": "share files across nearby devices without cloud services",
+      "relevant_ids": [
+        "github_eceaf9abd58e2b5e6ec26cc7"
+      ],
+      "source_url": "https://github.com/localsend/localsend"
+    }
+  ]
+}

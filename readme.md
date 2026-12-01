@@ -59,3 +59,11 @@ Run unit tests with `python -m pytest tests -q`. To include the container smoke
 test, set STEP2_GATEWAY_URL=http://127.0.0.1:8000 and TEST_DATABASE_URL to your
 local test PostgreSQL connection; never commit the password. Existing real M2
 checks also use TEST_REDIS_URL and GATEWAY_TEST_URL as documented by M2.
+
+
+Nisar Step 3 evidence pipeline: see [collection and source policy](jobs/ingestion/README.md),
+[hybrid retrieval](services/knowledge_base/README.md), [embedding decision](docs/decisions/004.md)
+and [evaluation](eval/README.md). The explicit evidence overlay supports three
+public API sources, repeatable ingestion, exact chunk citations, BM25/LSA hybrid
+retrieval and reranking. The default Step 2 profile remains a synthetic demo.
+Mussa's M7 classification/trends/gaps are not part of this implementation.

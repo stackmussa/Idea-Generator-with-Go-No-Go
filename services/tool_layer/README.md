@@ -11,9 +11,16 @@ validated public DNS address while preserving TLS verification/SNI and Host.
 No credentials, IP literals, private/mixed DNS, redirects or environment proxies.
 Responses are limited to 64 KiB; errors omit URL contents and connection details.
 
-This is not full source collection or a sanitizer/robots/terms pipeline. Live
-fetch is an internal foundation API, not permission to collect a source. A source
-policy review and Step 3 protections must precede collectors. Final Kubernetes
+Step 3 adds robots policy checks (including wildcard rules), a bounded 128-entry
+300-second response cache, per-domain limits through TOOL_DOMAIN_LIMITS JSON,
+whole-call deadlines and at most two short retries. Retry-After and upstream
+rate refusals pause the domain; long delays are returned instead of bypassed.
+Every actual network attempt consumes a rate slot, including robots and retry
+requests. The cache retains the original fetch timestamp. JSON string fields
+and text are cleaned: active HTML and common model-directed instructions are
+removed. This heuristic is not a complete prompt-injection defense; downstream
+modules must continue treating all text as untrusted data. See the source policy
+in jobs/ingestion/README.md before enabling live collection. Final Kubernetes
 M5-only egress and distributed limiting remain later work. Mock integration uses
 only example.com and is never represented as real market evidence.
 

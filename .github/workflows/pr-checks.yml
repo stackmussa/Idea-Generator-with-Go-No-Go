@@ -16,13 +16,17 @@ jobs:
       - run: python -m pip install -r requirements-dev.lock.txt
       - run: python -m pip install -r requirements.lock.txt
       - run: python scripts/check_foundation.py
-      - run: python -m pytest tests -q
-      - run: python -m ruff check scripts shared services tests
-      - run: python -m mypy scripts shared services
+      - run: python -m pytest tests eval/retrieval -q
+      - run: python -m ruff check scripts shared services jobs tests eval/retrieval
+      - run: python -m mypy scripts shared services jobs eval/retrieval/run.py
       - name: Validate Compose
         env:
           POSTGRES_PASSWORD: ci-validation-placeholder
         run: docker compose config --quiet
+      - name: Validate live evidence overlay
+        env:
+          POSTGRES_PASSWORD: ci-validation-placeholder
+        run: docker compose -f docker-compose.yml -f docker-compose.evidence.yml --profile evidence config --quiet
       - name: Validate versioned verdict configuration
         run: python -m json.tool config/verdict-v1.json > /dev/null
       - name: Start the Step 2 foundation services
@@ -38,7 +42,8 @@ jobs:
           TEST_REDIS_URL: redis://127.0.0.1:6379/15
           GATEWAY_TEST_URL: http://127.0.0.1:8000
           STEP2_GATEWAY_URL: http://127.0.0.1:8000
-        run: python -m pytest tests -q
+          EVIDENCE_VECTOR_URL: http://127.0.0.1:6333
+        run: python -m pytest tests eval/retrieval -q
       - name: Stop application test services
         if: always()
         env:
@@ -73,6 +78,11 @@ jobs:
             docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --input /scan/$service.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
             rm output/security/ci/$service.tar
           done
+      - name: Build and scan the ingestion job
+        run: |
+          docker build -f jobs/ingestion/Dockerfile -t ingestion:${{ github.sha }} .
+          docker image save -o output/security/ci/ingestion.tar ingestion:${{ github.sha }}
+          docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --input /scan/ingestion.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
   secret-scan:
     runs-on: ubuntu-latest
     steps:

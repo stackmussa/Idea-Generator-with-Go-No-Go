@@ -70,3 +70,21 @@ M3 uses one-process bounded tasks and Redis TTL status, not a durable distribute
 queue. Interrupted runs fail on read after their deadline; they are not resumed.
 Service READMEs describe limitations. No source connectors, training, advanced
 AgenticOps, M11 verdicts or Step 3 work are implemented by these changes.
+
+
+## Nisar Step 3 evidence path
+
+The explicit Compose evidence overlay adds live M5, a repeatable M4/M6i ingestion
+job and hybrid M6. Public Hacker News Firebase, GitHub REST and Stack Exchange
+metadata are fetched only through M5. M5 handles robots, exact allow-lists,
+public DNS/TLS pinning, rates, bounded cache/time/retries and text cleaning.
+Ingestion deduplicates normalized URLs/content, preserves provenance in knowledge.origins,
+and stores exact overlapping chunks in knowledge.chunks, independent of M2.
+Corpus-trained normalized LSA vectors are indexed by deterministic generation
+in Qdrant; BM25 and vector candidates are fused and reranked before returning
+existing EvidenceItem contracts. Supplied source tags support filters; no M7
+niche classification or trend/gap analysis is inferred from them.
+
+Default Step 2 remains mock/basic, with synthetic-only runtime retrieval. The
+hybrid service is internal and opted into explicitly. See ADR 004 for limitations
+and jobs/ingestion/README.md for policies, snapshots and repeatable commands.

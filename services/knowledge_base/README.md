@@ -24,3 +24,31 @@ python -m pytest tests/test_knowledge_base.py -q verifies storage, attribution,
 filters and vector dependency readiness. Production-target integration is tested
 through the Step 2 Compose flow. Later data collection/security/retrieval stages
 remain pending; no claims of retrieval quality or collection counts are made.
+
+
+## Step 3 hybrid mode
+
+KNOWLEDGE_SEARCH_MODE=hybrid selects services/knowledge_base/retrieval.py; basic
+remains the default for Step 2 compatibility. See jobs/ingestion/README.md for
+collection/restore commands and docs/decisions/004.md for the embedding choice.
+Canonical shared SearchRequest/Response and EvidenceItem formats are unchanged.
+Hybrid uses the complete stored corpus, BM25 keyword candidates, normalized
+corpus-trained LSA vectors in Qdrant, reciprocal rank fusion (60 per branch),
+and phrase/token-coverage reranking. Source/date/niche filters apply to both
+branches before selection. Results are unique by card, keep stable chunk IDs,
+and quote exact source substrings. Empty/unknown queries can return no hits.
+No neural reranker or external embedding API is claimed.
+
+Model dimension is min(96, corpus rank minus one); tiny corpora use normalized
+TF-IDF directly. Both encoding parameters and the canonical corpus content
+identify a Qdrant collection generation. Corpus changes rebuild the encoder and
+index together; failed partial builds are rebuilt before reuse. The in-process
+index cache is bounded to one generation. Old generations are retained, so
+operators should remove unused collections deliberately when appropriate.
+
+/health is process liveness. /ready checks SQL and vector-store readiness, not
+retrieval quality. GET /stats reports live/synthetic counts, source coverage,
+latest fetch and a 90-day freshness count. Index build/search failure returns
+503, never a fabricated hit. knowledge-live needs up to 768 MiB; stop Minikube
+on this laptop while using Compose. The migration adds origins/chunks only in
+the knowledge schema, preserving M2's tables and migration history.
