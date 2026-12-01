@@ -23,7 +23,7 @@ class RequestLimits:
             return
         request = Request(scope)
         if request.url.path.startswith(
-            ("/auth", "/profile", "/ideas", "/discover", "/validate", "/runs")
+            ("/auth", "/profile", "/ideas", "/discover", "/validate", "/runs", "/niches")
         ):
             ip = request.client.host if request.client else "unknown"
             now = time.monotonic()

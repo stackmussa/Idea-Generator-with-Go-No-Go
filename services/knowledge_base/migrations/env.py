@@ -5,6 +5,7 @@ from sqlalchemy import URL, create_engine, text
 
 from services.knowledge_base.repository import Base
 from services.knowledge_base import ingest  # noqa: F401 -- register chunk/provenance models
+from services.knowledge_base import classifications  # noqa: F401 -- register derived M7 labels
 
 url = URL.create(
     "postgresql+psycopg",

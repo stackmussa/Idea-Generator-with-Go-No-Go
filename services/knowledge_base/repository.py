@@ -41,8 +41,12 @@ class PostgresCards:
         rows = self.db.scalars(select(Card).order_by(Card.id).limit(1000))
         tokens = set(query.query.casefold().split())
         ranked: list[tuple[int, IdeaCard]] = []
-        for row in rows:
-            card = IdeaCard.model_validate(row.payload)
+        cards = [IdeaCard.model_validate(row.payload) for row in rows]
+        if query.niche:
+            from services.knowledge_base.classifications import enrich
+
+            cards = enrich(self.db, cards)
+        for card in cards:
             if query.source and query.source != card.source:
                 continue
             if query.niche and query.niche not in card.niche_tags:

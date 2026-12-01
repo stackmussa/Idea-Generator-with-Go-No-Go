@@ -12,6 +12,7 @@ from shared.api import configure_api, error_response
 from services.gateway.middleware import RequestLimits
 from services.gateway.routes import router
 from services.gateway.workflows import router as workflow_router
+from services.gateway.niches import router as niche_router
 
 
 def create_app(
@@ -21,6 +22,7 @@ def create_app(
     rate_limit: int | None = None,
     orchestrator_url: str | None = None,
     orchestrator_transport: httpx.AsyncBaseTransport | None = None,
+    niche_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     """Create a gateway with a bounded internal HTTP client; never follow redirects."""
     upstream = profile_url or os.environ.get("PROFILE_SERVICE_URL") or "http://profile:8000"
@@ -46,7 +48,15 @@ def create_app(
                 trust_env=False,
             ) as workflow_client:
                 app.state.orchestrator_client = workflow_client
-                yield
+                async with httpx.AsyncClient(
+                    base_url=os.getenv("NICHE_SERVICE_URL", "http://niche-analyst:8000"),
+                    timeout=20,
+                    follow_redirects=False,
+                    trust_env=False,
+                    transport=niche_transport,
+                ) as niche_client:
+                    app.state.niche_client = niche_client
+                    yield
 
     app = FastAPI(title="Idea Generator Gateway", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
@@ -55,6 +65,7 @@ def create_app(
     configure_api(app)
     app.include_router(router)
     app.include_router(workflow_router)
+    app.include_router(niche_router)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
