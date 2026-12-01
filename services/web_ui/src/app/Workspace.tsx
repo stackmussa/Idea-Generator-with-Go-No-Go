@@ -86,6 +86,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [token, demo],
   );
   const login = async (identity: string, password: string) => {
+    if (demo) throw new ApiError("demo_only");
     const session = await request("/auth/login", sessionSchema, {
       method: "POST",
       data: { email: identity, password },

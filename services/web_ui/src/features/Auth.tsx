@@ -24,6 +24,7 @@ export function Auth({ register = false }: { register?: boolean }) {
       if (register) {
         await request("/auth/register", userSchema, {
           method: "POST",
+          demo: workspace.demo,
           data: { email, password },
         });
         workspace.setNotice(
@@ -78,7 +79,18 @@ export function Auth({ register = false }: { register?: boolean }) {
       </section>
       <section className="auth-form-wrap">
         <div className="auth-form">
-          <Status state={error ? "unavailable" : "connected"} />
+          <Status
+            state={
+              workspace.demo ? "demo" : error ? "unavailable" : "connected"
+            }
+          />
+          {workspace.demo && (
+            <p className="callout">
+              Account actions are disabled in demo mode.{" "}
+              <Link to="/">Return to the product overview</Link> to leave
+              preview.
+            </p>
+          )}
           <h2>{register ? "Create your workspace" : "Welcome back."}</h2>
           <p className="muted">
             {register
@@ -132,7 +144,11 @@ export function Auth({ register = false }: { register?: boolean }) {
               </span>
             </label>
             {error != null && <ErrorState error={error} />}
-            <Button className="full-width" type="submit" disabled={busy}>
+            <Button
+              className="full-width"
+              type="submit"
+              disabled={busy || workspace.demo}
+            >
               {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
             </Button>
           </form>

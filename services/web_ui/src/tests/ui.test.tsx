@@ -8,6 +8,23 @@ function open(path: string) {
   render(<App />);
 }
 describe("real and preview user boundaries", () => {
+  it.each(["login", "register"])(
+    "blocks account writes even on a direct demo %s URL",
+    async (route) => {
+      const fetcher = vi.fn();
+      vi.stubGlobal("fetch", fetcher);
+      open(`/auth/${route}?mode=demo`);
+      const submit = screen.getByRole("button", {
+        name: route === "login" ? "Sign in" : "Create account",
+      });
+      expect(submit).toBeDisabled();
+      fireEvent.submit(submit.closest("form")!);
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Demo mode is isolated",
+      );
+      expect(fetcher).not.toHaveBeenCalled();
+    },
+  );
   it("keeps profile-service login failures visible on the sign-in form", async () => {
     vi.stubGlobal(
       "fetch",
