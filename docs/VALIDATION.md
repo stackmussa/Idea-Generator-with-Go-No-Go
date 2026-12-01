@@ -68,3 +68,24 @@ cover rising/flat/saturated branches. Counts and citations passing do not verify
 market demand or future growth. Source/relevance-label bias remains documented
 in eval/README.md. Local implementation is ready; publication/review/merge are
 separate workflow gates and have not been presumed complete.
+
+
+## Step 3 protected review and merge - 2026-12-01
+
+The user authorized the remaining counterpart reviews and merges. PR #18 was
+reviewed through stackmussa and merged first; PR #20 was updated with main,
+rechecked, reviewed through malik-nisarahmad and merged second. All required
+foundation/image-security/secret-scan checks passed at the merged heads. Strict
+main protection, one counterpart approval and admin enforcement were preserved.
+The dependency update changed no implementation relative to the tested tree.
+
+Fresh acceptance rerun: 134 tests passed with real Compose/Postgres/Redis/Qdrant
+and the 1546-card/three-source corpus; Ruff and strict mypy (67 sources) passed.
+The existing Starlette/httpx warning remains non-failing. GitHub issues #17/#19
+are closed by the feature merges; local main is synchronized. No later-stage
+implementation or unrelated local file publication was included.
+
+Reviews were explicitly identified as Codex-assisted account reviews. They do
+not assert independent personal manual review or validate market demand,
+production retrieval quality or the AI-authored relevance judgments. Those
+limitations remain documented; Step 3 publication/review/merge is now complete.

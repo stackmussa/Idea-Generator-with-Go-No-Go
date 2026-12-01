@@ -196,3 +196,31 @@ review/merge #18 first, then update/recheck #20 under protected main. Hosted CI
 results are tracked on the PRs. No review approval or merge is implied by this
 publication. Main protection and unrelated local files are unchanged. Final
 committed-tree secret scanning passed; raw corpus/credentials remain excluded.
+
+
+## Step 3 counterpart reviews and merges completed - 2026-12-01
+
+At the user's explicit request to finish the remaining Step 3 reviews/merges,
+Codex reviewed the submitted code, current protected checks and integration
+boundaries, then reran 134 tests against actual services and the retained real
+1546-card corpus. Ruff and strict mypy (67 sources) passed. Docker Desktop had
+been stopped; the installed application/stack was restarted with existing
+volumes preserved. No new collection or future-stage work was performed.
+
+- PR #18: approved through stackmussa for head c6d64da; merged as
+  2b59b6f35dad9fb476cbed6b0dc640779fd0f7b5.
+- PR #20: updated with main to b4be407; its tree matched the tested fd21ad6
+  implementation. Fresh required checks passed, then approved and merged through
+  malik-nisarahmad as 4e213954cc6ba2ea7dff6e71b0cffda389a3f467.
+- Issues #17 and #19 are closed. Existing main protection remains strict and
+  unchanged; no admin bypass, force push or squashing of contribution history.
+
+Both review bodies explicitly disclose AI assistance and scope/quality limits;
+no independent personal human review is claimed. Existing retrieval-quality,
+corpus-bias and relevance-label-review limitations remain. All Step 3 code,
+shared acceptance tests, publication and protected feature merges are complete.
+
+This final documentation-only update records the observed outcome in existing
+README/validation/decision/log files through the normal counterpart-review PR
+workflow. Existing local .gitignore/audit/checklist edits and the user's revised
+workflow/Step 4 prompt remain untouched and excluded from publication.

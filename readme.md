@@ -1,7 +1,7 @@
 # Idea Generator with Go / No-Go
 CS4032 Software Construction and Development. Team: Mussa Raza and Nisar Ahmad.
 
-Status: Step 2 foundations and shared mock integration are merged into main (PRs #5-#7 and #12-#15). The agreed contracts connect the services and both mock end-to-end workflows pass. Real AI workflows and the product UI remain planned. Discover will generate profile-fit, evidence-backed ideas; Validate will produce GO, PIVOT, NO-GO or INSUFFICIENT EVIDENCE through deterministic M11. BORDERLINE describes stability.
+Status: Step 3 evidence collection, retrieval and niche/trend foundations are reviewed and merged into main (PRs #18 and #20). A fresh real-service regression passed 134 tests. Full AI Discover/Validate workflows and the product UI remain planned. Discover will generate profile-fit, evidence-backed ideas; Validate will produce GO, PIVOT, NO-GO or INSUFFICIENT EVIDENCE through deterministic M11. BORDERLINE describes stability.
 
 Planned stack: Python 3.12/FastAPI, React/TypeScript, Postgres, Redis, Qdrant, fine-tuned 1B-3B model, Docker, Kubernetes, GitHub Actions and Jenkins. FastAPI/Pydantic are adopted; other future technology choices remain documented recommendations.
 
@@ -66,7 +66,7 @@ Nisar Step 3 evidence pipeline: see [collection and source policy](jobs/ingestio
 and [evaluation](eval/README.md). The explicit evidence overlay supports three
 public API sources, repeatable ingestion, exact chunk citations, BM25/LSA hybrid
 retrieval and reranking. The default Step 2 profile remains a synthetic demo.
-Mussa's M7 and the shared evidence integration are implemented on the dependent Step 3 branch; see services/niche_analyst/README.md. Publication/review remain separate from local implementation.
+Mussa's M7 and the shared evidence integration are reviewed and merged through PR #20; see services/niche_analyst/README.md and the AI/progress log for review provenance.
 
 
 Step 3 shared analysis: [M7 API, trend rules and verification](services/niche_analyst/README.md).
