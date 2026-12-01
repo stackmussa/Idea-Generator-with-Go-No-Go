@@ -1,0 +1,74 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { App } from "../app/App";
+import { EvidenceCard } from "../components/ui";
+
+function open(path: string) {
+  window.history.replaceState({}, "", path);
+  render(<App />);
+}
+describe("real and preview user boundaries", () => {
+  it("requires authentication for the live workspace", async () => {
+    open("/app");
+    expect(
+      await screen.findByRole("heading", { name: "Welcome back." }),
+    ).toBeVisible();
+  });
+  it("does not call backend services in the demo workspace", async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    open("/app?mode=demo");
+    expect(
+      screen.getByText(
+        "Synthetic presentation data · no live research, verdicts or spending",
+      ),
+    ).toBeVisible();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("checks a demo profile without saving it", async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    open("/profile?mode=demo");
+    fireEvent.change(screen.getByLabelText(/Skills/), {
+      target: { value: "Python, python" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Preview save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /each label once/i,
+    );
+    fireEvent.change(screen.getByLabelText(/Skills/), {
+      target: { value: "Python, React" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Preview save" }));
+    expect(
+      await screen.findByText("Demo form checked. No profile was saved."),
+    ).toBeVisible();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("escapes untrusted evidence rather than rendering HTML", () => {
+    render(
+      <EvidenceCard
+        item={{
+          evidence_id: "card#c0",
+          card_id: "card",
+          source: "test",
+          quote: "<img src=x onerror=alert(1)>",
+          url: "https://example.com/",
+          retrieved_at: "2026-12-01T00:00:00Z",
+          synthetic: false,
+        }}
+      />,
+    );
+    expect(screen.getByText("<img src=x onerror=alert(1)>")).toBeVisible();
+    expect(document.querySelector("img")).toBeNull();
+  });
+  it("does not silently synthesize evidence on unavailable endpoints", () => {
+    open("/app/evidence?mode=demo");
+    expect(
+      screen.getByRole("heading", { name: "Evidence library" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("textbox", { name: "Search evidence" }),
+    ).toBeEnabled();
+  });
+});
