@@ -90,21 +90,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       method: "POST",
       data: { email: identity, password },
     });
+    let loadedProfile: Profile | null = null;
+    try {
+      loadedProfile = await request("/profile", profileSchema, {
+        token: session.access_token,
+      });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) {
+        clear();
+        throw error;
+      }
+    }
+    // Activate only after the profile check: otherwise Auth can unmount before
+    // a profile-service error is displayed or the onboarding route is chosen.
     clear();
     setToken(session.access_token);
     setEmail(identity);
     setExpires(Date.now() + session.expires_in * 1000);
-    try {
-      const data = await request("/profile", profileSchema, {
-        token: session.access_token,
-      });
-      setProfile(data);
-      return true;
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) return false;
-      clear();
-      throw error;
-    }
+    setProfile(loadedProfile);
+    return loadedProfile !== null;
   };
   const logout = async () => {
     if (demo) {

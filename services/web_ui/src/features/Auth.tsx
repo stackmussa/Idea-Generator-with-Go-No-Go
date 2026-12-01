@@ -14,7 +14,8 @@ export function Auth({ register = false }: { register?: boolean }) {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  if (workspace.token) return <Navigate to="/app" replace />;
+  if (workspace.token)
+    return <Navigate to={workspace.profile ? "/app" : "/onboarding"} replace />;
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(null);

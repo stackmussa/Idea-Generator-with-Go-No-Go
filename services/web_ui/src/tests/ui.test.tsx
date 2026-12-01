@@ -8,6 +8,43 @@ function open(path: string) {
   render(<App />);
 }
 describe("real and preview user boundaries", () => {
+  it("keeps profile-service login failures visible on the sign-in form", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              access_token: "x".repeat(40),
+              token_type: "bearer",
+              expires_in: 600,
+            }),
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ error: { code: "dependency_unavailable" } }),
+            { status: 503 },
+          ),
+        ),
+    );
+    open("/auth/login");
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "profile-failure@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "temporary-test-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "temporarily unavailable",
+    );
+    expect(window.location.pathname).toBe("/auth/login");
+    expect(
+      screen.getByRole("heading", { name: "Welcome back." }),
+    ).toBeVisible();
+  });
   it("requires authentication for the live workspace", async () => {
     open("/app");
     expect(
