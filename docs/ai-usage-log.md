@@ -224,3 +224,72 @@ This final documentation-only update records the observed outcome in existing
 README/validation/decision/log files through the normal counterpart-review PR
 workflow. Existing local .gitignore/audit/checklist edits and the user's revised
 workflow/Step 4 prompt remain untouched and excluded from publication.
+
+## Step 4 UI-first work — 2026-12-01
+
+Request: read the revised workflow and Step 4 prompt, verify Step 3 completion,
+then implement Mussa's complete interface and prepare Nisar's backend-contract
+handoff. The user explicitly chose **keep evidence unintegrated for now** when
+asked about a new gateway search route. That decision is preserved: no new
+gateway route, internal browser access or backend algorithm was added.
+
+Codex read the official PDFs and existing plans/contracts/services/tests before
+creating `services/web_ui`. Mussa is the author/primary UI owner; this is
+AI-assisted implementation, not a claim that Nisar wrote or personally reviewed
+these files. Nisar's agents/scoring/critic/telemetry ownership stays intact.
+Existing .gitignore/audit/checklist edits and the two supplied local prompt/
+workflow documents remain outside the staged feature changes.
+
+Implementation uses React/TypeScript/Vite, Zod at API boundaries, plain CSS and
+native controls, with no component framework or hosted Site registration. The
+Sites skill was used for its existing-repository/local-preview workflow, plus
+PDF and browser guidance for requirement extraction and visual verification.
+Only the public same-origin M1 gateway is called. Opaque bearer tokens live in
+memory; demo fixtures `ui-preview.v1` never enter live API writes. Runtime API
+errors never turn into silent fixture results. Theme/density are the only
+persisted browser preferences.
+
+Implementation and CI/documentation are separated into reviewable commits on
+one complete UI branch, based on main `1e60208`. The proposed smaller branch
+split required temporarily removing completed route registrations; automatic
+approval review rejected that operation because it would leave the working
+tree incomplete. It was not executed. The safe alternative preserves the full
+working app. No protected-main merge or push is inferred. Publication still
+requires user authorization under DEVELOPMENT_GUIDE.md; counterpart review
+must assess the complete UI change and future contract proposals.
+
+The foundation includes landing/auth/onboarding/profile, themed shell/mobile
+navigation, command palette, dashboard, niche charts/citations, unintegrated
+evidence UI and settings. Its follow-up adds draft saving/version history,
+comparison, Discover/Validate, four verdict categories with six dimensions,
+what-if, challenge, activity, approval, and explicit failure/retry/stop previews.
+Real features use current contracts; future AI outcomes remain unintegrated or
+conspicuously synthetic. No Step 5–8 completion is claimed.
+
+Verification: frontend build/type/lint passed, 27 component/contract tests passed
+and all four Chromium tests passed. The route matrix visited 18 routes in both
+themes at four required widths; 72 axe scans detected no tagged violations and
+24 screenshots were retained only in ignored local output. The real browser
+journey tested accounts/profile/draft versions/history/M7/logout/persistence;
+demo interactions made no API requests. The complete backend rerun passed all
+134 tests with real dependencies and the retained corpus. Ruff/mypy, foundation
+configuration, runtime dependency audit and new-source Trivy secret scan passed.
+See VALIDATION.md for exact scope and limits, including human accessibility review.
+
+Local implementation commit: `73ea5fe` — `feat(ui): build the student research
+workspace and connected screens`. Login regression fix: `27363ae` —
+`fix(ui): wait for the profile check before leaving sign in`; activation now
+waits for the real profile response and new users consistently reach onboarding.
+An additional tested guard blocks register/login calls even on manually entered
+demo auth URLs. Account actions remain disabled until preview is exited.
+The follow-up commit wires CI, broadens real history/comparison/citation checks and records
+the readiness matrix/handoff/results. Only necessary source/lock/test/CI/docs
+are included; user master prompts, dependencies, generated images, test results
+and credentials are not staged. The UI branch is `codex/step4-ui-foundation`.
+
+Remaining: explicit push authorization under the existing development guide,
+hosted CI execution, counterpart frontend review and agreement on future
+contracts. Nisar's concrete review checklist is in UI_INTEGRATION.md. Evidence
+search is deferred by user choice, rather than silently marked complete.
+Main and its protection are unchanged. No claim that Step 4's joint human
+acceptance gate is complete is made until those reviews occur.

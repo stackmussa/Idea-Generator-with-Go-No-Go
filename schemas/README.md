@@ -178,3 +178,14 @@ separately and ignored after card content/rule version changes. Existing search
 contracts now filter by supplied tags or current M7 labels; quoted text/IDs stay
 unchanged. No public upstream URL, user ID or service selection is accepted.
 See M7 README for thresholds, storage/migrations, bounds and interpretation.
+
+## Step 4 browser adapters and future review
+
+The React client runtime-validates the existing M1/M2 and M7 response shapes in
+`services/web_ui/src/services/contracts.ts`. The Python models above remain
+canonical. No auth/session/schema/gateway API was changed for the UI. Evidence
+search stays unintegrated by explicit user decision; niche responses still
+carry canonical real EvidenceItems. See `docs/UI_INTEGRATION.md` for the route
+matrix, supported filters and proposed future contract families. Those proposals
+and `ui-preview.v1` fixture data await Nisar's producer/consumer review; they
+must not be treated as approved live AI/event/verdict contracts.

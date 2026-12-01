@@ -89,3 +89,57 @@ Reviews were explicitly identified as Codex-assisted account reviews. They do
 not assert independent personal manual review or validate market demand,
 production retrieval quality or the AI-authored relevance judgments. Those
 limitations remain documented; Step 3 publication/review/merge is now complete.
+
+## Step 4 local UI verification — 2026-12-01
+
+The complete web client is in `services/web_ui`; run commands and limits are
+in its README, with route/API/ownership details in `docs/UI_INTEGRATION.md`.
+
+| Check | Observed result |
+|---|---|
+| Frontend TypeScript and production build | Passed; compiled bundle about 445 kB JS / 133 kB gzip and 47 kB CSS / 10 kB gzip |
+| ESLint (including React hook rules) | Passed |
+| Vitest / Testing Library | 27 passed: canonical shape/bounds, safe errors, 401 events, demo fetch/account guards, same-origin credential boundary, profile checks, escaped evidence, navigation, profile-service login failure and fixed fixture consistency |
+| Chromium Playwright | 4 passed: responsive/axe route matrix, keyboard/theme/demo interactions, network failure, real gateway journey |
+| Route and responsive coverage | 18 routes × 2 themes × 360/768/1024/1440 = 144 route/viewport/theme visits; no horizontal document overflow or client runtime errors detected |
+| Automated accessibility | 72 axe scans (all 18 routes at 360/1440, both themes), no detected WCAG A/AA tagged violations; dialog focus/Escape and verdict tab keyboard navigation also checked |
+| Synthetic-mode isolation | No `/api` calls in route matrix or interactive demo flow; no automatic demo on network error |
+| Real UI integration | Register/login; create/update/retrieve profile; save draft/version 2; append version 3 from history; two-draft text comparison; real M7 analysis and citation drawers; evidence search disabled; logout/re-login persistence; refresh clears memory session |
+| Screenshot evidence | 24 synthetic/public images in ignored `output/step4/screenshots`; desktop dashboard/landing, mobile verdict/activity and initial in-app preview visually inspected |
+| Backend regression with real dependencies/corpus | **134 passed**, Postgres/Redis/Qdrant plus existing 1546-card corpus; includes cache outage/recovery and M7 citation lineage |
+| Python lint/types | Ruff passed; strict mypy passed (64 source files); frontend excluded from Python source discovery |
+| Configuration and whitespace | Existing foundation YAML/verdict checks and Git whitespace checks passed |
+| Runtime dependency advisories | `pnpm audit --prod --audit-level high`: no known vulnerabilities found |
+| New UI source secret scan | Existing Trivy 0.76.2 secret scan exited 0; dependencies/builds/reports excluded |
+
+The actual browser flow exercised real responses through M1. It did not call
+the internal M6 search route or run mock `/discover`/`validate`/`runs` as real
+AI features. M7's conservative insufficient_data trends remain visible.
+Test accounts use generated identities; the browser suite removes its exact
+account and records through scoped SQLAlchemy cleanup. One account left by an
+earlier attempt was cleaned separately using the same strict test-name/date
+scope. No user data, corpus, volume or whole table was reset.
+
+The browser pass found and fixed mobile menu visibility under CSS layers,
+dialog StrictMode close/focus behavior, route scroll/focus reset, a scrollable
+table's keyboard access, inline link distinction, active-sidebar contrast,
+demo profile/query-link retention and a zero-count chart bar. The final suite
+passed after these fixes and the activity failure/retry/stop preview addition.
+The real journey was subsequently broadened to exercise history appends,
+two-draft comparison and every returned niche citation drawer. A separate
+regression exposed premature login activation before profile retrieval;
+activation now waits for that response/404 and the redirect uses profile
+readiness, so service failures remain visible and new users reach onboarding.
+Direct demo registration/login URLs also disable actions and reject API calls;
+both guards have component regressions. The final build/lint/27-test pass includes
+these safeguards. The expanded four-test browser suite passed in 51.0 seconds.
+Generated recordings/dependencies/screenshots remain outside Git. Automatic
+error-page snapshots, traces and videos are disabled to avoid credential capture.
+
+Limits: Chromium automation and selected visual inspection are not independent
+human review, a complete manual screen-reader audit, other-browser testing or
+production deployment. Future Step 5–6 contracts remain proposed, and real AI,
+verdicts, critic, approvals, model training and live AgenticOps are not tested
+as available features. Hosted CI and Nisar's PR/contract review are pending
+publication; local success must not be reported as hosted CI or team approval.
+The existing non-failing Starlette/httpx deprecation warning remains.

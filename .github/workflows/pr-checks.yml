@@ -45,6 +45,20 @@ jobs:
           EVIDENCE_VECTOR_URL: http://127.0.0.1:6333
           NICHE_GATEWAY_URL: http://127.0.0.1:8000
         run: python -m pytest tests eval/retrieval -q
+      - uses: actions/setup-node@v4
+        with: {node-version: "24"}
+      - uses: pnpm/action-setup@v4
+        with: {version: "11.25.0", run_install: false}
+      - name: Verify the real browser gateway journey
+        working-directory: services/web_ui
+        env:
+          UI_LIVE_API: "1"
+          POSTGRES_PASSWORD: ci-validation-placeholder
+          TEST_DATABASE_URL: postgresql+psycopg://idea_app:ci-validation-placeholder@127.0.0.1:5432/idea_validator
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e -g 'live gateway'
       - name: Stop application test services
         if: always()
         env:
@@ -53,6 +67,29 @@ jobs:
         run: docker compose -f docker-compose.yml -f docker-compose.evidence.yml --profile step2 --profile evidence stop
       - name: Check whitespace
         run: git diff --check
+  web-ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run: {working-directory: services/web_ui}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "24"}
+      - uses: pnpm/action-setup@v4
+        with: {version: "11.25.0", run_install: false}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - name: Preserve synthetic visual checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-review-screenshots
+          path: output/step4/screenshots
+          retention-days: 7
   image-security:
     runs-on: ubuntu-latest
     env:

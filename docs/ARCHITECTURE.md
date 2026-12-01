@@ -107,3 +107,19 @@ stack adds no public internal ports or external M7 calls. All outputs retain
 corpus revision, member IDs and exact chunk citations for the shared lineage gate.
 Current evidence is a biased one-time sample, so no market-trend certainty is
 claimed; sparse real trends abstain even though controlled trend tests pass.
+
+## Step 4 web client
+
+`services/web_ui` adds React/TypeScript with Vite and plain CSS. Its same-origin
+`/api` proxy reaches only the existing M1 gateway. Memory-only bearer sessions,
+Zod boundary validation, safe error mapping and explicit demo-mode fetch guards
+preserve existing service contracts. No new backend route or algorithm was
+introduced. Internal M6 search remains unexposed, as requested by the user;
+M7 responses retain their real citations inside the niche explorer.
+
+The UI covers U1–U10 layouts while Step 5–6 outputs remain visibly unintegrated
+or use isolated `ui-preview.v1` presentation fixtures. The route/API/readiness
+inventory and draft future producer/consumer contracts are in UI_INTEGRATION.md.
+Deployment, real workflows, training, critic, approvals and telemetry remain
+their revised later milestones; interface completeness does not imply backend
+or human review completion.

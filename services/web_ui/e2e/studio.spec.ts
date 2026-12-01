@@ -305,6 +305,37 @@ test("live gateway registration, profile, draft versions, niches and logout", as
     }),
   ).toBeVisible();
   await page
+    .getByLabel("Append a new text version")
+    .fill("Third version appended through the history screen.");
+  await page
+    .getByRole("button", { name: "Save text version", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText("version 3 saved");
+  await page.getByRole("link", { name: "New idea", exact: true }).click();
+  await page.getByLabel("Idea title").fill("UI comparison test draft");
+  await page
+    .getByLabel("Describe the problem and your approach")
+    .fill("Second disposable idea for comparing stored draft text.");
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Draft saved");
+  await page.getByRole("link", { name: "Compare ideas", exact: true }).click();
+  await page
+    .getByLabel("First saved idea")
+    .selectOption({ label: "UI integration test draft" });
+  await page
+    .getByLabel("Second saved idea")
+    .selectOption({ label: "UI comparison test draft" });
+  await expect(
+    page.getByText("Third version appended through the history screen.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Second disposable idea for comparing stored draft text.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page
     .getByRole("link", { name: "Niches & trends", exact: true })
     .click();
   await page
@@ -313,6 +344,23 @@ test("live gateway registration, profile, draft versions, niches and logout", as
   await expect(page.getByText(/real cards/)).toBeVisible({ timeout: 30000 });
   await page.getByText("How to interpret this map").click();
   await expect(page.getByText(/m7-rules-v1.1/)).toBeVisible();
+  // Real local corpora can supply citations; an empty CI corpus must abstain.
+  const inspectors = page.getByRole("button", {
+    name: "Inspect evidence",
+    exact: true,
+  });
+  for (const inspector of await inspectors.all()) {
+    await inspector.click();
+    const dialog = page.getByRole("dialog");
+    for (const link of await dialog
+      .getByRole("link", { name: "Open source" })
+      .all()) {
+      await expect(link).toHaveAttribute("href", /^https?:\/\//);
+      await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+    await expect(dialog).not.toContainText("DEMO_REFERENCE");
+    await dialog.getByRole("button", { name: "Close dialog" }).click();
+  }
   await expect(page.locator("main")).not.toContainText(
     "Synthetic presentation data",
   );
