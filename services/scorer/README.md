@@ -1,15 +1,20 @@
-# M10 mock scoring interface
+# M10 scoring service
 
-Nisar Step 2 / IG-12. FastAPI POST /score uses shared/scoring.py and canonical
-IdeaInput/EvidenceItem. /health and /ready explicitly report mock mode. Only
-SCORER_MODE=mock is supported; no weights, hosted API, training or fallback.
+Step 5 local mode uses native Windows Ollama with the exact
+`qwen2.5:1.5b-instruct-q8_0` artifact. The small Docker scorer adapter calls
+`http://host.docker.internal:11434` over the private Docker-to-host path; no
+model weights are copied into Docker. Keep Ollama bound to Windows loopback.
+`SCORER_MODE=ollama` and `MODEL_LOAD=true` select this mode. The adapter verifies
+GGUF, Qwen2, 1.5B parameters, Q8_0, the official digest prefix, and a real JSON
+warm-up before `/ready` returns 200. It allows one active inference and at most
+eleven waiting requests for two admitted workflows of six scoring dimensions.
 
-The response is deterministic: 2.5 with confidence 0.1 when evidence is supplied,
-and only supplied evidence IDs are cited. Empty evidence returns an abstention
-(score null, confidence 0, no IDs). mock=true/model=mock-step2@v1 and the reason
-make it explicit this is an integration fixture, not a real rubric assessment.
-It never returns a verdict. M11 remains the future deterministic verdict owner.
+`POST /score` returns a strict six-dimension score contract; `POST /generate`
+returns the M8 candidate/objection contract. Both reject fabricated evidence IDs
+and invalid output, with one bounded correction attempt. The model never returns
+the verdict; deterministic M11 owns that decision.
 
-Run python -m uvicorn services.scorer.app:app --port 8010; tests:
-python -m pytest tests/test_scorer.py -q. Build the module Dockerfile from root.
-Fine-tuning/real model serving remains later work in jobs/finetune/README.md.
+`SCORER_MODE=base` retains the original BF16 Transformers checkpoint as an
+optional baseline on adequately provisioned hardware. `SCORER_MODE=mock` remains
+an explicit Step 2 integration fixture. See [Step 5 setup](../../docs/STEP5.md)
+and [laptop commands](../../docs/SETUP_GUIDE.md).

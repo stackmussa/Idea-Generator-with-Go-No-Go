@@ -101,7 +101,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except httpx.HTTPError:
             pass
         return error_response(
-            request, 503, "dependency_unavailable", "Native BF16 model is not ready"
+            request, 503, "dependency_unavailable", "Configured local model is not ready"
         )
 
     @app.post("/assess", response_model=DecisionInput)

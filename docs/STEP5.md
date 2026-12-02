@@ -5,21 +5,81 @@ live application acceptance NOT VERIFIED**. This record supersedes the Step 4
 capability inventory for Discover, Validate, verdict, what-if and scored history.
 The Step 4 dark/light design and explicit synthetic previews remain available.
 
+## Current Q8_0 local mode and acceptance
+
+The 2026-12-02 final Step 5 prompt supersedes the earlier no-quantization rule
+for **local inference only**. Native Windows Ollama 0.40.19 serves
+`qwen2.5:1.5b-instruct-q8_0` to the small containerized M10 adapter over
+`host.docker.internal:11434`. Ollama stays bound to Windows `127.0.0.1` and is
+not published on a public interface. The installed GGUF reports family `qwen2`,
+1,543,714,304 parameters, `Q8_0`, manifest digest
+`b19683a34698365318287452c1711a7dd94253eba73c1f834e09a09c2b8d9415`,
+and tag size 1,646,586,434 bytes. M10 verifies those properties and a real JSON
+warm-up before readiness. The original downloaded BF16 checkpoint and its
+optional Transformers adapter are unchanged; full BF16 inference remains
+unverified and is not represented by Q8 results.
+
+The shared WSL2 VM is now capped at **1536 MB**, with the previous `.wslconfig`
+backed up at `C:\Users\User\.wslconfig.bak-20261202-step5`. Docker reported
+1,469,632,512 usable bytes after restart. Twelve required app/data containers
+became healthy under this cap; Step 2 duplicates, ingestion, and Minikube stayed
+stopped. M3 `/ready` returned 200 with the exact Q8 identity after a real M10
+warm-up. Two independent JSON probes succeeded beside the stack: initial 512
+context, 9 generated tokens, 6.98 s elapsed and 5.51 s load; 2048 context,
+9 generated tokens, 4.92 s elapsed and 3.77 s load. Evaluation rates were
+19.3 and 22.2 tokens/s respectively. These are small probes, not a workflow
+quality benchmark.
+
+Live registration, login, profile creation/edit, and model-backed readiness
+passed. Real Validate acceptance is still **NOT VERIFIED**: the first run
+failed because six parallel dimensions exceeded an initial four-slot queue;
+the second run showed several real `/score` completions but hit a 90 s queue
+deadline and briefly timed out a profile poll under about 500 MB WSL swap use.
+M10 now admits up to twelve queued/active dimension requests while still running
+exactly one inference, and its bounded deadline is 220 s. The third real
+Validate run completed: all six Q8 score requests, M9, M11 and M2 persistence
+returned 200. All six scores abstained because the 12 retrieved real items were
+from one unrelated platform; M11 correctly produced `INSUFFICIENT_EVIDENCE`.
+The fourth run used a shorter deterministic retrieval query that selected real
+GitHub, Hacker News and Stack Exchange records. M10 rejected two invalid model
+answers per attempted score (HTTP 502), M9 returned 503 and M3 stored a failed
+run. The strict boundary prevented unsupported citations/scores from reaching
+M11. A one-time correction prompt now includes a safe rejection category, but
+source-diverse scoring quality has **not** been re-verified.
+
+During that work Windows free physical RAM fell to about 189 MiB, WSL swap use
+reached about 534 MiB, local requests stalled, and the Docker API returned 500.
+Docker Desktop and WSL were stopped after the completed evaluation was confirmed
+in the named PostgreSQL volume; Ollama was unloaded without removing weights.
+The 1536 MB WSL setting remains unchanged. The observed bottleneck is physical
+host RAM and paging while Windows, Docker and Q8 weights coexist, rather than a
+container reaching its per-service limit. Freeing at least roughly 1.3 GiB more
+Windows RAM before starting the full stack would bring the observed low point
+above 1.5 GiB; this is a **headroom target, not a verified capacity guarantee**.
+Increasing the WSL cap alone would take more RAM from Windows. A 16 GB machine
+or an appropriately provisioned private model host is the practical next test
+environment if closing unused apps cannot provide that headroom.
+
+No evidence-backed non-null score, source-diverse verdict, full browser journey,
+or Step 5 sign-off is claimed. Sanitized local records are in ignored
+`output/step5/live-acceptance*.json` and `validation-evaluation.json`.
+
 ## What exists
 
 | Workstream | Implementation | Outstanding acceptance |
 | --- | --- | --- |
 | Mussa / M11 | Pure deterministic engine, ordered hard gates, goal weights, confidence, first-five floors, accepted objections, 14 sensitivity cases and bounded hypothetical projections | Counterpart review; real-model result validation |
-| Mussa / M1/M2/UI | Authenticated public facade, immutable evaluation snapshots, additive migration `0002_step5_evaluations`, ownership checks, draft storage, actual run polling, clarification/cancel, history, comparison and re-evaluation; real Postgres/Redis and storage/evidence browser checks passed | Full browser journey with original model |
+| Mussa / M1/M2/UI | Authenticated public facade, immutable evaluation snapshots, additive migration `0002_step5_evaluations`, ownership checks, draft storage, actual run polling with transient retry, clarification/cancel, history, comparison and re-evaluation; real Postgres/Redis and storage/evidence browser checks passed | Full Q8 browser journey under stable memory |
 | Nisar / M3 | Durable state machine in M2; two-run capacity; UUID idempotency; deadline/cancellation; real clarification restart and model-offline failure checks passed; completion/cancel race fixed | Real-model workflow recovery and end-to-end results |
-| Nisar / M8 | Ideator → Gap Analyst → Skeptic; at most three rounds per candidate; exact evidence pain excerpt; reject unsupported objections; discard extractive safety failures | Generation quality and context fit on the actual checkpoint |
+| Nisar / M8 | Ideator → Gap Analyst → Skeptic; at most three rounds per candidate; exact evidence pain excerpt; reject unsupported objections; discard extractive safety failures | Real Q8 generation quality and context fit |
 | Nisar / M9 | Four logical concurrent agents, six dimensions, computed features, bounded source-diverse quotations, validated score and gate provenance | Rubric calibration and quality with actual inference |
-| Nisar / M10 | Lazy original-checkpoint loader, native BF16 checks, strict JSON, one invalid-output retry, queue/backpressure/deadline/cancellation, truthful readiness; CPU packages installed and small-operation probe passed | Full model loading, memory/latency measurements and real scoring |
+| Nisar / M10 | Native Ollama Q8_0 local adapter with verified identity and real warm-up, strict JSON/citation checks, one invalid-output retry, single inference worker and bounded queue; optional original BF16 loader preserved | Valid source-diverse scores, latency/RAM benchmark, optional BF16 baseline |
 | Shared | Canonical Pydantic and browser response contracts, controlled-provider integration tests, optional CPU/CUDA dependency locks, Compose overlay and benchmark | Mussa/Nisar human reviews; published CI; live E2E |
 
 One Codex session implemented both workstreams at Mussa's request. The current
 Git identity is Mussa's authenticated identity; Nisar authorship/review is not
-claimed. The user authorized publication of all current work. The four Step 4
+claimed. The user authorized publication of the Step 4/Step 5 branch work; the
+separate uncommitted CSS change and prior memory note are excluded. The four Step 4
 commits are published in [PR #24](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/pull/24).
 The reviewed fixes and Step 5 work are committed in separate groups on
 `codex/23-step5-workflows`, based on that Step 4 branch. The dependent PR, current
@@ -29,12 +89,12 @@ approval remains required; no approval or protected merge is fabricated. Existin
 unrelated audit edits were preserved. User master/workflow/prompt Markdown is
 ignored; production configuration, rubrics and handoff documentation are tracked.
 
-## Hardware blocker and model identity
+## Original BF16 baseline and previous hardware blocker
 
 Required model: **Qwen/Qwen2.5-1.5B-Instruct**, pinned revision
 `989aa7980e4cf806f80c7fef2b1adb7bc71aa306`, 1,543,714,304 BF16 parameters.
 Native BF16 weights alone occupy 3,087,428,608 bytes, approximately 2.88 GiB.
-The selected implementation rejects quantized modules/configuration, different
+The optional BF16 adapter rejects quantized modules/configuration, different
 model/revision/dtype, automatic device choice and multiple inference workers.
 It verifies every parameter's dtype and the loaded checkpoint revision.
 Tokenizer and original chat template load from the same pinned revision.
@@ -50,7 +110,8 @@ conservative implementation guard, not a measured minimum or a guarantee that
 the full stack fits. CPU BF16 operations have not yet been probed because the
 RAM guard rejects loading first. The benchmark preflight recorded NOT_VERIFIED
 and downloaded no weights. A GPU target must pass a real native-BF16 capability
-check and have at least 4 GiB free VRAM. No FP32/FP16 or quantized fallback exists.
+check and have at least 4 GiB free VRAM. The BF16 adapter has no precision fallback;
+the separate Ollama Q8 local mode above is now explicitly authorized.
 
 The user subsequently authorized the model download (2026-12-02): **DOWNLOAD
 VERIFIED**. All ten original files are cached under
@@ -80,13 +141,13 @@ Safetensors 0.8.0 and psutil 7.2.2. CPU and Linux CUDA 12.6 locks are separate;
 CUDA installation is intentionally opt-in. Compatibility of the complete runtime
 remains subject to the actual model benchmark.
 
-The user's subsequent Docker resource request is applied and verified: a 2 GB
+The user's earlier Docker resource request applied a 2 GB
 WSL VM cap, four CPUs, 1 GB swap and automatic cache reclamation, plus a final
 `docker-compose.laptop.yml` overlay. Eleven application/data containers are
 healthy; real browser storage/evidence and PostgreSQL/Redis checks passed. See
 [the current laptop startup commands](SETUP_GUIDE.md#8-gb-laptop-bounded-dockerwsl-profile).
-The model is not loaded in this constrained Docker VM. Full Step 5 readiness
-correctly remains unavailable until an original-BF16 M10 endpoint is ready.
+That earlier 2 GB profile is superseded by the 1536 MB Q8 local mode above.
+Neither model's weights are loaded inside the Docker VM.
 
 Upstream references: [original checkpoint](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct),
 [Qwen2 Transformers implementation](https://huggingface.co/docs/transformers/model_doc/qwen2),
@@ -96,9 +157,11 @@ Upstream references: [original checkpoint](https://huggingface.co/Qwen/Qwen2.5-1
 
 Normal development/CI continues using `requirements.lock.txt` and
 `requirements-dev.lock.txt`; those files do not install model packages or weights.
-The default Step 2 mock paths remain explicitly mock. Step 5 requires both
-`WORKFLOW_MODE=step5` and a real private M10 service using `SCORER_MODE=base`.
-Hosted substitution, paid search, training and quantization are disabled.
+The default Step 2 mock paths remain explicitly mock. Step 5 requires
+`WORKFLOW_MODE=step5` and the real M10 service; the local default is
+`SCORER_MODE=ollama`, while `SCORER_MODE=base` selects optional BF16 on a larger
+host. Hosted substitution, paid search and training remain disabled. Local Q8_0
+inference is explicitly enabled by the latest prompt.
 
 The separate Python 3.12 CPU environment has now been created and installed on
 this laptop. These commands reproduce that setup; the model benchmark remains
@@ -133,8 +196,8 @@ The GPU probe may reject the accelerator if native BF16 is unavailable. Do not
 change dtype or quantize to bypass it. A notebook benchmark is **not** a live
 application endpoint and does not close the application acceptance gate.
 
-After a successful model-only benchmark, launch a single M10 process on the
-private host. For example, with the model environment activated:
+For the optional BF16 baseline, launch a single M10 process on an adequately
+provisioned private host after a successful model-only benchmark. For example:
 
 ```sh
 SCORER_MODE=base MODEL_LOAD=true MODEL_DEVICE=cuda:0 \
@@ -150,8 +213,9 @@ path). This does not authorize setting up public tunnels or paid hosting.
 
 Generate a separate random `WORKFLOW_SERVICE_TOKEN` of at least 32 characters in
 ignored `.env`, shared by M2 and M3 only; do not reuse session or provider tokens.
-Once the private model is ready, an adequately provisioned application host can
-start the opt-in overlay:
+For the tested Windows Ollama mode, use the 1536 MB startup commands in
+[SETUP_GUIDE.md](SETUP_GUIDE.md#8-gb-laptop-bounded-dockerwsl-profile). The
+following earlier command illustrates the optional private BF16-host topology:
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml \
@@ -242,18 +306,20 @@ Applying actual scope changes performs a fresh evaluation with immutable history
 
 ## Remaining acceptance work
 
-1. Provision an unchanged original-model BF16 host with adequate native support.
-   The laptop's CPU packages and verified weight cache are prepared; reproduce
-   their exact versions on that host rather than substituting precision/model.
-2. Run the benchmark, record actual peak RSS/VRAM/free RAM/latency and swapping
-   observability. Windows swap counters may be unsupported; zeros are not proof.
+1. Complete repeatable Q8_0 benchmark measurements for the full application:
+   peak Windows RAM, Ollama process memory, Docker VM/container memory, latency,
+   tokens/s, JSON validity and supported citations. Small probe timings above
+   do not establish real workflow quality. Preserve the BF16 cache for later
+   baseline work; its full inference remains optional and unverified.
+2. Resolve any live model timeout, JSON/schema, citation or resource failures
+   found under the fixed 1536 MB WSL cap. Do not increase the cap silently.
 3. Run real Discover, Validate, clarification, insufficient-evidence, failure,
    history/compare and what-if browser journeys using actual M6 and M10. Check
    context fit, valid JSON rate, evidence support, latency and gate quality.
 4. Real PostgreSQL/Redis checks, capped Compose startup, clarification restart,
-   model-offline failure and six application-image critical scans now pass.
-   Full-model serving/image and live AI checks remain pending; the controlled
-   scorer fixtures do not substitute for them.
+   model-offline failure and six application-image critical scans passed in
+   earlier controlled runs. Recheck image, unit, frontend and real-model gates
+   after these Q8 changes; fixtures do not substitute for live acceptance.
 5. Obtain actual counterpart review, publish only when authorized, run CI, and
    merge through protected PRs. No reciprocal review has been fabricated.
 
@@ -266,8 +332,8 @@ paid/deep collection, budget approvals and deployment remain Step 6 or later.
   and score levels; authorized hosted labeling must have explicit budget/egress.
 - Both members manually check at least 60 examples. Split by idea to prevent
   leakage; keep the official verdict threshold tuning set separate from training.
-- Use standard PEFT LoRA on the unchanged BF16 base, never QLoRA or quantized
-  exports. Record dataset hashes, split IDs, hyperparameters, package versions,
+- Keep the original BF16 base unchanged; decide the Step 6 training precision
+  separately before fine-tuning. Record dataset hashes, split IDs, hyperparameters, package versions,
   actual GPU/dtypes, resource use and adapter/checkpoint provenance outside Git.
 - Compare base, fine-tuned and authorized hosted outputs on held-out hand-checked
   cases: MAE, within-one-point rate, valid JSON, supported citations, latency,
@@ -276,7 +342,7 @@ paid/deep collection, budget approvals and deployment remain Step 6 or later.
   blocker or use suitable hardware. Do not change precision to manufacture success.
 
 Proposed human-review groups: “Add deterministic verdict rules and shared
-evaluation contracts”; “Connect evidence-backed agents to original BF16 Qwen”;
+evaluation contracts”; “Connect evidence-backed agents to local Q8 Qwen”;
 “Persist owned evaluations and expose workflow actions”; “Connect the research
 workspace to stored verdicts and versioned what-if results”. These are proposed
 review titles, not existing commits/PRs or fabricated teammate contributions.

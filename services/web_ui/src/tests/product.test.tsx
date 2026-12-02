@@ -33,7 +33,19 @@ describe("Step 5 live integration boundaries", () => {
   it("sends only the idea and opens the accepted run", async () => {
     state.call
       .mockReset()
-      .mockResolvedValueOnce({ status: "ready" })
+      .mockResolvedValueOnce({
+        status: "ready",
+        mode: "step5",
+        model: {
+          loaded: true,
+          provider: "ollama",
+          tag: "qwen2.5:1.5b-instruct-q8_0",
+          dtype: "int8",
+          quantization: "Q8_0",
+          model: "Qwen/Qwen2.5-1.5B-Instruct",
+          digest: "b19683a34698365318287452c1711a7dd94253eba73c1f834e09a09c2b8d9415",
+        },
+      })
       .mockResolvedValueOnce({ run_id: id, status: "queued" });
     render(
       <MemoryRouter initialEntries={["/validate"]}>
@@ -43,7 +55,7 @@ describe("Step 5 live integration boundaries", () => {
         </Routes>
       </MemoryRouter>,
     );
-    await screen.findByText(/Original BF16 Qwen is ready/);
+    await screen.findByText(/Qwen2.5-1.5B Q8_0 is ready/);
     fireEvent.change(screen.getByLabelText("Idea title"), {
       target: { value: "Offline planner" },
     });

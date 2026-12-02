@@ -28,6 +28,7 @@ export function LiveWorkflow({ discover = false }: { discover?: boolean }) {
   const { call, profile, loadIdeas } = useWorkspace();
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
+  const [modelDescription, setModelDescription] = useState("");
   const [checking, setChecking] = useState(true);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -70,7 +71,12 @@ export function LiveWorkflow({ discover = false }: { discover?: boolean }) {
     setError(null);
     setReady(false);
     try {
-      await call("/workflows/ready", readySchema);
+      const status = await call("/workflows/ready", readySchema);
+      setModelDescription(
+        status.model.quantization === "Q8_0"
+          ? "Qwen2.5-1.5B Q8_0 is ready"
+          : "Original BF16 Qwen is ready",
+      );
       setReady(true);
     } catch (failure) {
       setError(failure);
@@ -81,8 +87,15 @@ export function LiveWorkflow({ discover = false }: { discover?: boolean }) {
   useEffect(() => {
     let active = true;
     call("/workflows/ready", readySchema)
-      .then(() => {
-        if (active) setReady(true);
+      .then((status) => {
+        if (active) {
+          setModelDescription(
+            status.model.quantization === "Q8_0"
+              ? "Qwen2.5-1.5B Q8_0 is ready"
+              : "Original BF16 Qwen is ready",
+          );
+          setReady(true);
+        }
       })
       .catch((failure) => {
         if (active) setError(failure);
@@ -125,7 +138,7 @@ export function LiveWorkflow({ discover = false }: { discover?: boolean }) {
       <PageHeading
         eyebrow="Evidence before confidence"
         title={discover ? "Discover ideas" : "Validate an idea"}
-        description="Uses your saved profile, public evidence and the configured original BF16 model."
+        description="Uses your saved profile, public evidence and the configured Qwen model."
       />
       <p className="callout">
         Step 5 integration is under review. Real-model end-to-end verification
@@ -138,7 +151,7 @@ export function LiveWorkflow({ discover = false }: { discover?: boolean }) {
           ) : (
             <p className="callout" role="status">
               {ready
-                ? "Original BF16 Qwen is ready. Results will show their evidence and uncertainty."
+                ? `${modelDescription}. Results will show their evidence and uncertainty.`
                 : "Model unavailable. Live evaluation is paused; no scores have been invented."}
             </p>
           )}
@@ -457,7 +470,10 @@ export function RunPage() {
             value.status === "awaiting_clarification" ? 5000 : 1500,
           );
       } catch (failure) {
-        if (active) setError(failure);
+        if (active) {
+          setError(failure);
+          timer = window.setTimeout(() => void poll(), 5000);
+        }
       }
     }
     void poll();

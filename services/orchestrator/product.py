@@ -272,7 +272,7 @@ class ProductRuntime:
                         "Reading stored real evidence; paid/deep search is disabled.",
                     )
                 query = request.query or (
-                    (request.idea.title + " " + request.idea.text)[:500]
+                    (request.idea.title + " " + " ".join(request.idea.text.split()[:12]))[:500]
                     if request.idea
                     else " ".join(request.profile.interests)
                 )
@@ -328,7 +328,7 @@ class ProductRuntime:
                 run = await self.event(
                     run,
                     "scoring",
-                    "Four validation agents are assessing six dimensions; M10 serializes BF16 inference.",
+                    "Four validation agents are assessing six dimensions; M10 serializes local model inference.",
                 )
                 pending = []
                 for idea in candidates:

@@ -14,7 +14,7 @@ from services.orchestrator.product import ProductDependencies, ProductRuntime, s
 from shared.api import configure_api, error_response
 from shared.contracts import Contract
 from shared.decision import ProductRun, Step5Request
-from services.scorer.provider import MODEL, REVISION
+from services.scorer.provider import MODEL, REVISION, Q8_OFFICIAL_DIGEST_PREFIX, Q8_TAG
 
 
 class Answer(Contract):
@@ -74,12 +74,24 @@ def create_product_app(dependencies: ProductDependencies | None = None) -> FastA
             response = await deps.clients["scorer"].get("/ready")
             response.raise_for_status()
             metadata = response.json()
-            if (
-                not metadata.get("loaded")
-                or metadata.get("quantization") != "none"
-                or metadata.get("dtype") != "bfloat16"
-                or metadata.get("model") != MODEL
-                or metadata.get("revision") != REVISION
+            expected = os.getenv("STEP5_MODEL_PROVIDER", "bf16")
+            bf16 = (
+                metadata.get("quantization") == "none"
+                and metadata.get("dtype") == "bfloat16"
+                and metadata.get("revision") == REVISION
+            )
+            digest = metadata.get("digest")
+            q8 = (
+                metadata.get("provider") == "ollama"
+                and metadata.get("tag") == Q8_TAG
+                and metadata.get("quantization") == "Q8_0"
+                and metadata.get("dtype") == "int8"
+                and isinstance(digest, str)
+                and digest.startswith(Q8_OFFICIAL_DIGEST_PREFIX)
+                and metadata.get("revision") == f"ollama:{digest}"
+            )
+            if not metadata.get("loaded") or metadata.get("model") != MODEL or not (
+                (expected == "bf16" and bf16) or (expected == "ollama" and q8)
             ):
                 raise ValueError("Required model is not ready")
             async with asyncio.timeout(2):
@@ -98,7 +110,7 @@ def create_product_app(dependencies: ProductDependencies | None = None) -> FastA
                 request,
                 503,
                 "dependency_unavailable",
-                "Original BF16 Qwen is not ready; no model substitution is enabled",
+                "Configured Qwen model is not ready; no silent substitution is enabled",
             )
 
     @app.post("/runs", response_model=ProductRun, status_code=202)

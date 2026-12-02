@@ -152,15 +152,24 @@ export const readySchema = z
   .object({
     status: z.literal("ready"),
     mode: z.literal("step5"),
-    model: z
-      .object({
+    model: z.union([
+      z.object({
         loaded: z.literal(true),
         dtype: z.literal("bfloat16"),
         quantization: z.literal("none"),
         model: z.literal("Qwen/Qwen2.5-1.5B-Instruct"),
         revision: z.literal("989aa7980e4cf806f80c7fef2b1adb7bc71aa306"),
-      })
-      .passthrough(),
+      }).passthrough(),
+      z.object({
+        loaded: z.literal(true),
+        provider: z.literal("ollama"),
+        tag: z.literal("qwen2.5:1.5b-instruct-q8_0"),
+        dtype: z.literal("int8"),
+        quantization: z.literal("Q8_0"),
+        model: z.literal("Qwen/Qwen2.5-1.5B-Instruct"),
+        digest: z.string().regex(/^b19683a34698[a-f0-9]{52}$/),
+      }).passthrough(),
+    ]),
   })
   .strict();
 export const compareSchema = z

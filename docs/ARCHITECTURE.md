@@ -1,5 +1,5 @@
 # Architecture foundation
-Current status: Step 5 has local implementation and controlled-provider tests for M3/M8/M9/M10/M11, persistence and UI. Real BF16 inference and live E2E remain NOT VERIFIED. See [Step 5](STEP5.md) for current topology, assumptions and outstanding gates. The module table describes the complete target; later-phase capabilities are not all implemented.
+Current status: Step 5 has local implementation and controlled-provider tests for M3/M8/M9/M10/M11, persistence and UI. Windows native Ollama serves the exact Qwen2.5 1.5B Q8_0 tag to a small M10 adapter container; the original BF16 adapter remains optional and its full inference remains unverified. Live workflow acceptance is in progress. See [Step 5](STEP5.md) for measured results and outstanding gates. The module table describes the complete target; later-phase capabilities are not all implemented.
 
 | Module | Responsibility and communication |
 |---|---|
@@ -13,7 +13,7 @@ Current status: Step 5 has local implementation and controlled-provider tests fo
 | M8 | Ideator, Gap Analyst, Skeptic; maximum 3 debate rounds; cite gaps, drop evidence-defeated ideas. |
 | M9 | Four parallel scorers: demand/pain, competition/differentiation, feasibility, risk; six dimensions including learning allocated explicitly in future rubric contracts. Computed features + M10 judgment; abstain without evidence. |
 | M10 | Separate scoring container, POST /score; strict JSON validation, one retry, hosted fallback via M5 and trace. Never decides verdict. |
-| M10t | Later offline GPU training, evaluation, standard LoRA and versioned unquantized artifact. Quantization/QLoRA are forbidden by the user's current instructions. |
+| M10t | Later offline GPU training, evaluation, standard LoRA and versioned unquantized artifact. The original BF16 checkpoint remains untouched; the local Q8_0 inference artifact is separate. |
 | M11 | Pure deterministic code, gates then weighted scores/confidence, challenge adjustments, sensitivity and what-if; rules from ConfigMap. |
 | M12 | Evidence checks, input rails, prompt injection defense and budget approval enforcement. |
 | M13 | JSONL traces, replay, version registry, budgets/metrics, evaluation harness, freshness/coverage/distribution drift and dashboard. |

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import os
 import threading
 from contextlib import asynccontextmanager
@@ -10,7 +11,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from services.scorer.provider import (
     MODEL,
@@ -20,10 +21,19 @@ from services.scorer.provider import (
     ModelUnavailable,
     NativeQwen,
 )
+from services.scorer.ollama import OllamaQwen, OllamaSettings
 from shared.api import configure_api, error_response
 from shared.contracts import Contract
 from shared.decision import BaseScoreRequest, ModelTask, ModelTaskResult
 from shared.scoring import DimensionScore, ScoredFact
+
+logger = logging.getLogger(__name__)
+
+
+def rejection_reason(error: ValueError) -> str:
+    if isinstance(error, ValidationError):
+        return ", ".join(sorted({item["type"] for item in error.errors()}))
+    return str(error)
 
 
 class Judgment(Contract):
@@ -36,7 +46,7 @@ class Judgment(Contract):
 
 
 async def infer(
-    runtime: NativeQwen, request: Request, prompt: str, payload: dict[str, object]
+    runtime: NativeQwen | OllamaQwen, request: Request, prompt: str, payload: dict[str, object]
 ) -> str:
     cancelled = threading.Event()
 
@@ -59,7 +69,9 @@ async def infer(
         await asyncio.gather(watch, return_exceptions=True)
 
 
-def parse_score(raw: str, body: BaseScoreRequest) -> DimensionScore:
+def parse_score(
+    raw: str, body: BaseScoreRequest, model_label: str = f"{MODEL}@{REVISION}:bf16-base"
+) -> DimensionScore:
     value = Judgment.model_validate_json(raw)
     supplied = {e.evidence_id: e for e in body.evidence if not e.synthetic}
     if len(set(value.evidence_ids)) != len(value.evidence_ids):
@@ -95,15 +107,24 @@ def parse_score(raw: str, body: BaseScoreRequest) -> DimensionScore:
         features=body.features,
         reason=value.reason,
         rubric_version=body.rubric_version,
-        model=f"{MODEL}@{REVISION}:bf16-base",
+        model=model_label,
         mock=False,
         abstained=value.score is None,
         gate_facts=value.gate_facts,
     )
 
 
-def create_base_app(provider: NativeQwen | None = None) -> FastAPI:
-    runtime = provider or NativeQwen(ModelSettings.from_env())
+def create_base_app(provider: NativeQwen | OllamaQwen | None = None) -> FastAPI:
+    runtime = provider or (
+        OllamaQwen(OllamaSettings.from_env())
+        if os.getenv("SCORER_MODE") == "ollama"
+        else NativeQwen(ModelSettings.from_env())
+    )
+    model_label = (
+        f"{MODEL}@{runtime.metadata['tag']}:q8_0"
+        if isinstance(runtime, OllamaQwen)
+        else f"{MODEL}@{REVISION}:bf16-base"
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -113,12 +134,12 @@ def create_base_app(provider: NativeQwen | None = None) -> FastAPI:
                 await asyncio.to_thread(runtime.load)
                 app.state.model_error = None
             except (ImportError, OSError, RuntimeError, ValueError):
-                app.state.model_error = (
-                    "model_unavailable: check BF16 hardware, free RAM and pinned local cache"
-                )
+                app.state.model_error = "model_unavailable: check selected local provider and free RAM"
         yield
+        if isinstance(runtime, OllamaQwen):
+            await asyncio.to_thread(runtime.close)
 
-    app = FastAPI(title="M10 Unquantized Qwen Base Scorer", lifespan=lifespan)
+    app = FastAPI(title="M10 Qwen Scorer", lifespan=lifespan)
     configure_api(app)
 
     @app.get("/health")
@@ -127,13 +148,14 @@ def create_base_app(provider: NativeQwen | None = None) -> FastAPI:
 
     @app.get("/ready")
     def ready(request: Request) -> JSONResponse:
+        available = runtime.is_ready() if isinstance(runtime, OllamaQwen) else runtime.model is not None
         return JSONResponse(
             {
-                "status": "ready" if runtime.model is not None else "unavailable",
+                "status": "ready" if available else "unavailable",
                 **runtime.metadata,
-                "reason": request.app.state.model_error,
+                "reason": None if available else (request.app.state.model_error or "model_unavailable"),
             },
-            status_code=200 if runtime.model is not None else 503,
+            status_code=200 if available else 503,
         )
 
     @app.post("/score", response_model=DimensionScore)
@@ -172,15 +194,19 @@ def create_base_app(provider: NativeQwen | None = None) -> FastAPI:
         for attempt in range(2):
             try:
                 raw = await infer(runtime, request, system, payload)
-                return parse_score(raw, body)
-            except ValueError:
+                return parse_score(raw, body, model_label)
+            except ValueError as error:
+                reason = rejection_reason(error)
+                logger.warning("Rejected score output attempt %s: %s", attempt + 1, reason)
                 if attempt == 0:
                     payload["correction"] = (
-                        "Previous JSON was invalid; use exact schema and supplied citation quotes only."
+                        "Previous answer was rejected (" + reason + "). Use exact schema and "
+                        "supplied citation quotes only; abstain with null score if unsupported."
                     )
-            except (ModelUnavailable, OSError, RuntimeError):
+            except (ModelUnavailable, OSError, RuntimeError) as error:
+                logger.warning("Local score inference unavailable: %s", error)
                 return error_response(
-                    request, 503, "dependency_unavailable", "Native BF16 model is unavailable"
+                    request, 503, "dependency_unavailable", "Configured local model is unavailable"
                 )
         return error_response(
             request, 502, "dependency_unavailable", "Model output failed validation twice"
@@ -231,13 +257,19 @@ def create_base_app(provider: NativeQwen | None = None) -> FastAPI:
                         )
                 if result.objection and result.objection.evidence_id not in allowed:
                     raise ValueError("Objection has fabricated evidence")
-                return result.model_copy(update={"model": f"{MODEL}@{REVISION}:bf16-base"})
-            except ValueError:
+                return result.model_copy(update={"model": model_label})
+            except ValueError as error:
+                logger.warning(
+                    "Rejected generation output attempt %s: %s",
+                    attempt + 1,
+                    rejection_reason(error),
+                )
                 if attempt == 1:
                     break
-            except (ModelUnavailable, OSError, RuntimeError):
+            except (ModelUnavailable, OSError, RuntimeError) as error:
+                logger.warning("Local generation unavailable: %s", error)
                 return error_response(
-                    request, 503, "dependency_unavailable", "Native BF16 model is unavailable"
+                    request, 503, "dependency_unavailable", "Configured local model is unavailable"
                 )
         return error_response(request, 502, "dependency_unavailable", "Invalid generated JSON")
 

@@ -21,7 +21,7 @@ At the user's request, `C:\Users\User\.wslconfig` was created with:
 
 ```ini
 [wsl2]
-memory=2GB
+memory=1536MB
 processors=4
 swap=1GB
 
@@ -30,9 +30,10 @@ autoMemoryReclaim=dropCache
 ```
 
 This is a machine setting, outside Git, and applies to **all WSL 2 distributions**,
-including Ubuntu and Docker Desktop. Docker was restarted after confirming no
-other distributions were running. It reports 1,998,118,912 bytes of Linux usable
-memory and four CPUs; kernel overhead makes usable memory slightly below 2 GiB.
+including Ubuntu and Docker Desktop. The prior 2 GB setting was backed up at
+`C:\Users\User\.wslconfig.bak-20261202-step5`; the other settings were retained.
+After a graceful stop and restart, Docker reports 1,469,632,512 bytes of Linux
+usable memory and four CPUs; VM overhead makes this lower than 1536 MiB.
 The 1 GiB swap file is disk-backed headroom, not additional physical RAM. Windows
 Docker Desktop processes are separate from this VM cap. Automatic cache reclaim
 returns unused Linux page-cache memory to Windows after builds.
@@ -48,30 +49,55 @@ For the basic accounts/evidence application:
 docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.laptop.yml --profile app --profile evidence up -d --wait gateway niche-analyst
 ```
 
-For the Step 5 service topology, set the private `WORKFLOW_SERVICE_TOKEN` and
-`STEP5_SCORER_URL` in ignored `.env`, then:
+For the Step 5 service topology, install native Windows Ollama and pull the exact
+model before starting Compose:
 
 ```powershell
-docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 build profile gateway orchestrator ideation validation-agents verdict-engine
-docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 up -d --wait gateway orchestrator ideation validation-agents verdict-engine
+winget install --id Ollama.Ollama --exact --source winget
+ollama pull qwen2.5:1.5b-instruct-q8_0
+ollama show qwen2.5:1.5b-instruct-q8_0
+```
+
+Keep Ollama bound to the Windows loopback address; Docker Desktop can reach it at
+`host.docker.internal:11434`. Set `STEP5_SCORER_URL=http://scorer:8000`,
+`STEP5_MODEL_PROVIDER=ollama`, and the private `WORKFLOW_SERVICE_TOKEN` in ignored
+`.env`, then:
+
+```powershell
+docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 build profile gateway orchestrator ideation validation-agents verdict-engine scorer
+docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 up -d --wait gateway orchestrator ideation validation-agents verdict-engine scorer
 ```
 
 Build sequentially (`--parallel 1`). Do not start the ingestion job, Step 2 mock
 services or Minikube alongside this stack. The earlier Minikube 3072 MB command
-exceeds this new 2 GB VM cap; revisit the resource budget for that later phase.
+exceeds this 1536 MB VM cap; revisit the resource budget for that later phase.
 The React development server runs on Windows using its README instructions.
-M10 remains a separate private original-BF16 model endpoint: these limits do not
-make a 3.1 GB checkpoint plus its runtime fit inside a 2 GB VM. AI readiness stays
-unavailable until the actual required model endpoint is running.
+M10 checks the exact Q8 tag/digest and warms it with real JSON inference before
+reporting ready. Ollama holds weights on Windows, outside the Docker VM.
 
-Verified locally: all eleven app/data containers healthy; the real browser
+Stop the local profile without deleting named volumes:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 stop
+ollama stop qwen2.5:1.5b-instruct-q8_0
+docker desktop stop
+```
+
+The 2026-12-02 real Q8 test exposed severe Windows paging at under 200 MiB free
+RAM despite all twelve required containers fitting their individual limits.
+Docker's API returned 500 and the WSL VM had to be stopped. The 1536 MB cap
+remains configured, but full Step 5 reliability is **not verified** on this
+machine. See [measured acceptance record](STEP5.md#current-q8_0-local-mode-and-acceptance)
+before repeating a full model-backed run.
+
+Previously verified under 2 GB: all eleven app/data containers healthy; the real browser
 registration/profile/draft/version/comparison/niche/evidence/logout journey
 passed. Combined container usage after that journey was about 0.82 GiB; limits
 are caps, not fixed reservations. No OOM restart was observed. This is a measured
 student-development workload, not a guarantee for larger datasets/concurrency.
 Use `docker stats --no-stream` and `docker inspect` to check usage/OOM state.
 
-Historical initial-setup note (superseded): Python 3.12, .venv, GitHub CLI, Docker integration and Minikube were prepared during the first audit. Current runtime status and startup commands are in the laptop resource profile above and STEP5.md. Do not reinstall these tools or use the earlier 3072 MB Minikube command with the active 2 GB WSL cap.
+Historical initial-setup note (superseded): Python 3.12, .venv, GitHub CLI, Docker integration and Minikube were prepared during the first audit. Current runtime status and startup commands are in the laptop resource profile above and STEP5.md. Do not reinstall these tools or use the earlier 3072 MB Minikube command with the active 1536 MB WSL cap.
 
 ## Ubuntu development environment now verified
 In Ubuntu terminal, project directory `/mnt/c/SCD_Project`:

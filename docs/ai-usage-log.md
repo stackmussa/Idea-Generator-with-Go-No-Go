@@ -464,3 +464,38 @@ snapshots so their old audit-only scope does not override current instructions.
 The publication carries the real-model NOT_VERIFIED limitation. No Step 5
 completion, independent human review or protected merge is claimed. Review Step 4
 before the dependent Step 5 PR; after Step 4 merges, retarget the latter to main.
+
+## 2026-12-02 — Q8 local inference and 1536 MB WSL follow-up
+
+The user supplied a new final Step 5 prompt that explicitly replaced the prior
+no-quantization restriction for local inference. Codex inspected the official
+PDFs, current PRs, working tree, adapters, Compose topology, UI contracts, and
+machine memory. The official guide permits optional CPU quantization/Ollama.
+The original BF16 download/cache was not converted or removed. Windows Ollama
+0.40.19 pulled and verified the exact Qwen2.5 1.5B Q8_0 tag. Codex added a small
+M10 adapter with official tag/digest/architecture checks, real warm-up, one
+active model inference, finite waiting queue, strict existing citation checks,
+and truthful provider readiness. No fine-tuning, hosted model or paid call was
+performed.
+
+The existing 2 GB `.wslconfig` was backed up and changed only to 1536 MB after
+gracefully stopping project containers; Docker/WSL were restarted and reported
+1,469,632,512 usable bytes. Native Ollama remained bound to Windows loopback;
+the scorer container reached it through Docker Desktop's host path. Twelve
+required app/data containers became healthy. A real Q8 warm-up and two small
+independent JSON probes passed. A first live Validate run failed due a four-slot
+queue admitting fewer than six fan-out scores. A second showed actual scoring
+but a 90 s queue deadline and profile polling pressure. The queue and deadline
+were corrected while preserving one active inference. The third real Validate
+run produced six M10 200 responses, one M9 200 assessment, M11 verdict 200 and
+one persisted M2 evaluation. It completed with six truthful abstentions and an
+INSUFFICIENT_EVIDENCE verdict because retrieval returned one unrelated source.
+A shorter retrieval query produced a source-diverse fourth run, but M10 rejected
+invalid model outputs twice per score; M3 recorded a failure with no invented
+results. Windows free RAM fell below 200 MiB and Docker's API returned 500, so
+Codex stopped Docker Desktop/WSL and unloaded Ollama while preserving volumes.
+These are observed results, not a claim that Step 5 is complete. The pre-existing
+`unslop` CSS and earlier local
+memory note remain separate from this work and must not be published without
+explicit authorization. Nisar has not been impersonated or credited with this
+Codex-authored follow-up.

@@ -100,7 +100,7 @@ async def readiness(request: Request) -> Response:
         request,
         503,
         "dependency_unavailable",
-        "Original BF16 Qwen is offline or Step 5 is not enabled",
+        "Configured Qwen model is offline or Step 5 is not enabled",
     )
 
 

@@ -13,6 +13,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 REVISION = "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+Q8_TAG = "qwen2.5:1.5b-instruct-q8_0"
+Q8_OFFICIAL_DIGEST_PREFIX = "b19683a34698"
 
 
 def free_memory_bytes() -> int:
