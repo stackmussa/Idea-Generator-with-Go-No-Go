@@ -13,6 +13,13 @@ Dimension = Literal[
 RubricVersion = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.@-]{1,80}$")]
 
 
+class ScoredFact(Contract):
+    kind: Literal["risk_blocker", "duplicate_product"]
+    value: Annotated[str, Field(min_length=1, max_length=500)]
+    evidence_id: str
+    quote: Annotated[str, Field(min_length=12, max_length=2000)]
+
+
 class ScoreRequest(Contract):
     dimension: Dimension
     rubric_version: RubricVersion
@@ -38,11 +45,21 @@ class DimensionScore(Contract):
     model: str
     mock: bool
     abstained: bool
+    gate_facts: Annotated[list[ScoredFact], Field(max_length=2)] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def require_citations_or_abstain(self) -> "DimensionScore":
+        import math
+
+        if any(not math.isfinite(value) for value in self.features.values()):
+            raise ValueError("Computed features must be finite")
         if self.abstained:
-            if self.score is not None or self.confidence != 0 or self.evidence_ids:
+            if (
+                self.score is not None
+                or self.confidence != 0
+                or self.evidence_ids
+                or self.gate_facts
+            ):
                 raise ValueError("An abstention has no score or citations and zero confidence")
         elif self.score is None or not self.evidence_ids:
             raise ValueError("A score requires citations")
