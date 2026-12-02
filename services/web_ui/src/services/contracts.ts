@@ -14,7 +14,7 @@ const labels = (max: number) =>
     );
 export const profileInput = z
   .object({
-    skills: labels(50),
+    skills: labels(20).min(5, "Select at least 5 skills."),
     interests: labels(30),
     hours_per_week: z.number().min(0).max(168),
     weeks_available: z.number().int().min(1).max(104),
@@ -24,6 +24,7 @@ export const profileInput = z
   })
   .strict();
 export const profileSchema = profileInput.extend({
+  skills: labels(50),
   user_id: id,
   profile_version: z.number().int().positive(),
   updated_at: timestamp,
@@ -75,6 +76,12 @@ export const evidenceSchema = z
     (item) => item.evidence_id.split("#")[0] === item.card_id,
     "Citation does not match card.",
   );
+export const searchResponseSchema = z
+  .object({
+    items: z.array(evidenceSchema).max(20),
+    method: z.string(),
+  })
+  .strict();
 const counts = z.record(z.string(), z.number().int().nonnegative());
 export const nicheIds = [
   "education",

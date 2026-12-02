@@ -28,7 +28,7 @@ def wait_ready(client: httpx.Client) -> None:
 @pytest.mark.skipif(not os.getenv("GATEWAY_TEST_URL"), reason="GATEWAY_TEST_URL not configured")
 def test_real_gateway_profile_storage_and_dependency_recovery() -> None:
     email = f"step2-{uuid4().hex}@example.com"
-    credentials = {"email": email, "password": secrets.token_urlsafe(24)}
+    credentials = {"email": email, "password": (secrets.token_urlsafe(24) + "!")}
     user_id: UUID | None = None
     with httpx.Client(base_url=os.environ["GATEWAY_TEST_URL"], timeout=5) as client:
         try:
@@ -39,7 +39,7 @@ def test_real_gateway_profile_storage_and_dependency_recovery() -> None:
             login = client.post("/auth/login", json=credentials)
             assert login.status_code == 200
             client.headers["Authorization"] = "Bearer " + login.json()["access_token"]
-            payload = {"skills": ["Python"], "hours_per_week": 10, "weeks_available": 12,
+            payload = {"skills": ["Python", "React", "SQL", "Git", "Problem solving"], "hours_per_week": 10, "weeks_available": 12,
                        "team_size": 2, "compute": "laptop", "goal": "course_project"}
             first = client.put("/profile", json=payload)
             assert first.status_code == 200 and first.json()["profile_version"] == 1

@@ -2,7 +2,7 @@
 import type { Niche } from "../services/contracts";
 export const fixtureVersion = "ui-preview.v1";
 export const demoProfile = {
-  skills: ["Python", "React", "Research"],
+  skills: ["Python", "React", "User research", "Git", "Problem solving"],
   interests: ["education", "productivity"],
   hours_per_week: 10,
   weeks_available: 12,

@@ -19,9 +19,9 @@ from pydantic import (
     model_validator,
 )
 
-CONTRACT_VERSION = "m1-m2.v1"
+CONTRACT_VERSION = "m1-m2.v1.1"
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
-Password = Annotated[SecretStr, Field(min_length=12, max_length=128)]
+Password = Annotated[SecretStr, Field(min_length=8, max_length=128)]
 Goal = Literal["startup", "portfolio", "course_project"]
 Compute = Literal["laptop", "free_gpu", "paid"]
 
@@ -46,9 +46,16 @@ class Credentials(Contract):
 class RegistrationRequest(Credentials):
     """Registration input only. Password is never part of a user response."""
 
+    @field_validator("password")
+    @classmethod
+    def require_special_character(cls, value: SecretStr) -> SecretStr:
+        if not any(not char.isalnum() and not char.isspace() for char in value.get_secret_value()):
+            raise ValueError("Include at least one special character, such as $, @, # or &")
+        return value
+
 
 class LoginRequest(Credentials):
-    """Same credential format at registration and login; do not trim passwords."""
+    """Verify existing credentials without imposing new registration composition rules."""
 
 
 class UserResponse(Contract):
@@ -66,7 +73,7 @@ class SessionResponse(Contract):
 
 
 class StudentProfileInput(Contract):
-    skills: Annotated[list[Label], Field(max_length=50)]
+    skills: Annotated[list[Label], Field(min_length=5, max_length=20)]
     hours_per_week: Annotated[float, Field(strict=True, ge=0, le=168, allow_inf_nan=False)]
     weeks_available: Annotated[int, Field(strict=True, ge=1, le=104)]
     team_size: Annotated[int, Field(strict=True, ge=1, le=100)]
@@ -83,6 +90,8 @@ class StudentProfileInput(Contract):
 
 
 class StudentProfileResponse(StudentProfileInput):
+    # Read legacy profiles so their owners can sign in and update to the new bounds.
+    skills: Annotated[list[Label], Field(max_length=50)]
     user_id: UUID
     profile_version: Annotated[int, Field(strict=True, ge=1)]
     updated_at: AwareDatetime

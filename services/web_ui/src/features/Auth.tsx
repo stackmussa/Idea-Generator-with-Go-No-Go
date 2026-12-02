@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Brand } from "../app/Shell";
 import { useWorkspace } from "../app/Workspace";
 import { Button, ErrorState, Icon, Status } from "../components/ui";
-import { request } from "../services/api";
+import { request, ApiError } from "../services/api";
 import { userSchema } from "../services/contracts";
 
 export function Auth({ register = false }: { register?: boolean }) {
@@ -14,11 +14,21 @@ export function Auth({ register = false }: { register?: boolean }) {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [passwordError, setPasswordError] = useState("");
   if (workspace.token)
     return <Navigate to={workspace.profile ? "/app" : "/onboarding"} replace />;
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setPasswordError("");
+    if (workspace.demo) {
+      setError(new ApiError("demo_only"));
+      return;
+    }
+    if (register && !/[^\p{L}\p{N}\s]/u.test(password)) {
+      setPasswordError("Include a special character such as $, @, # or &.");
+      return;
+    }
     setBusy(true);
     try {
       if (register) {
@@ -125,11 +135,19 @@ export function Auth({ register = false }: { register?: boolean }) {
                   type={visible ? "text" : "password"}
                   autoComplete={register ? "new-password" : "current-password"}
                   required
-                  minLength={12}
+                  minLength={8}
                   maxLength={128}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  aria-describedby="password-help"
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setPasswordError("");
+                  }}
+                  aria-invalid={!!passwordError}
+                  aria-describedby={
+                    passwordError
+                      ? "password-help password-error"
+                      : "password-help"
+                  }
                 />
                 <button
                   type="button"
@@ -140,10 +158,19 @@ export function Auth({ register = false }: { register?: boolean }) {
                 </button>
               </div>
               <span id="password-help" className="field-help">
-                Use 12–128 characters. Passwords are case-sensitive.
+                {register
+                  ? "Use 8–128 characters, including a special character such as $, @, # or &."
+                  : "Use your existing password (8–128 characters)."}{" "}
+                Passwords are case-sensitive.
               </span>
             </label>
-            {error != null && <ErrorState error={error} />}
+            {passwordError ? (
+              <p role="alert" className="field-error" id="password-error">
+                {passwordError}
+              </p>
+            ) : (
+              error != null && <ErrorState error={error} />
+            )}
             <Button
               className="full-width"
               type="submit"
