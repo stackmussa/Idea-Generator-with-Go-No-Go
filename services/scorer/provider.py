@@ -38,7 +38,9 @@ def free_memory_bytes() -> int:
 
         value = Status()
         value.length = ctypes.sizeof(value)
-        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(value))
+        # ctypes exposes windll only on Windows; dynamic lookup keeps Linux's
+        # type stubs valid while this branch remains Windows-only at runtime.
+        getattr(ctypes, "windll").kernel32.GlobalMemoryStatusEx(ctypes.byref(value))
         return int(value.available)
     available = 0
     for line in Path("/proc/meminfo").read_text().splitlines():

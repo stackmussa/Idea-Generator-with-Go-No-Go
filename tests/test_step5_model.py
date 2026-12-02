@@ -2,6 +2,7 @@
 
 import json
 import threading
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -57,6 +58,27 @@ def test_ram_guard_runs_before_imports_or_download(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr("services.scorer.provider.free_memory_bytes", lambda: 2 * 1024**3)
     with pytest.raises(ModelUnavailable, match="5 GiB"):
         NativeQwen(ModelSettings()).load()
+
+
+def test_windows_memory_probe_is_safe_with_non_windows_type_stubs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from services.scorer import provider
+
+    expected = 2 * 1024**3
+
+    def memory_status(pointer: object) -> int:
+        setattr(getattr(pointer, "_obj"), "available", expected)
+        return 1
+
+    monkeypatch.setattr(provider, "os", SimpleNamespace(name="nt"))
+    monkeypatch.setattr(
+        provider.ctypes,
+        "windll",
+        SimpleNamespace(kernel32=SimpleNamespace(GlobalMemoryStatusEx=memory_status)),
+        raising=False,
+    )
+    assert provider.free_memory_bytes() == expected
 
 
 def test_score_quotes_and_canonical_features() -> None:
