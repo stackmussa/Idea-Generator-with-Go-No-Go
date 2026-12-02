@@ -9,6 +9,9 @@ WORKDIR /app
 COPY --from=build /install /usr/local
 COPY services/__init__.py ./services/__init__.py
 COPY services/orchestrator ./services/orchestrator
+COPY services/ideation ./services/ideation
+COPY services/validation ./services/validation
+COPY services/scorer/provider.py ./services/scorer/provider.py
 COPY shared ./shared
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER app

@@ -19,6 +19,11 @@ def create_app(
     dependencies: Dependencies | None = None,
     timeout: float | None = None,
 ) -> FastAPI:
+    if os.getenv("WORKFLOW_MODE", "step2") == "step5":
+        from services.orchestrator.product_app import create_product_app
+
+        return create_product_app()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         runs = store or RedisRuns(os.getenv("REDIS_URL", "redis://redis:6379/0"))

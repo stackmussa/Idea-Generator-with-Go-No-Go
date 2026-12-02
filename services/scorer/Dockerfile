@@ -10,6 +10,7 @@ COPY --from=build /install /usr/local
 COPY services/__init__.py ./services/__init__.py
 COPY services/scorer ./services/scorer
 COPY shared ./shared
+COPY config ./config
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000

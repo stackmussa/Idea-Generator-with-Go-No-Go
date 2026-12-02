@@ -8,6 +8,10 @@ from shared.scoring import DimensionScore, ScoreRequest
 
 
 def create_app() -> FastAPI:
+    if os.getenv("SCORER_MODE", "mock") == "base":
+        from services.scorer.base import create_base_app
+
+        return create_base_app()
     if os.getenv("SCORER_MODE", "mock") != "mock":
         raise ValueError("Only explicit mock scoring is implemented in Step 2")
     app = FastAPI(title="M10 Mock Scoring Interface", version="0.1.0")
