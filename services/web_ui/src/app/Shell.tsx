@@ -283,7 +283,7 @@ export function Shell() {
         >
           <p>
             Accounts, profiles, saved drafts and niche analysis use real gateway
-            APIs. Evidence search has not been exposed to the browser.
+            APIs. Evidence search uses the authenticated public gateway.
           </p>
           <div className="callout">
             Generation, verdicts, challenges and live agent telemetry will

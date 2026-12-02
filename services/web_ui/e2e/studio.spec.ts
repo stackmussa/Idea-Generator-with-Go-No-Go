@@ -180,6 +180,38 @@ test("mobile navigation, command palette, themes, demo interactions and approval
     .getByRole("button", { name: "Student profile", exact: true })
     .click();
   await expect(page).toHaveURL(/profile\?mode=demo/);
+  await page
+    .getByRole("combobox", { name: "Skills", exact: true })
+    .fill("Machine learning");
+  await expect(
+    page.getByRole("option", { name: "Machine learning", exact: true }),
+  ).toBeVisible();
+  const pickerAudit = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(pickerAudit.violations.map((item) => item.id)).toEqual([]);
+  await page.screenshot({
+    path: `${artifacts}/profile-picker-mobile.png`,
+    fullPage: true,
+  });
+  await page
+    .getByRole("combobox", { name: "Skills", exact: true })
+    .press("Enter");
+  await expect(
+    page.getByRole("button", {
+      name: "Remove skill Machine learning",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Interests", exact: true })
+    .fill("Custom student interest");
+  await page
+    .getByRole("combobox", { name: "Interests", exact: true })
+    .press("Enter");
+  await page
+    .getByRole("combobox", { name: "Interests", exact: true })
+    .press("Escape");
   await page.getByRole("button", { name: "Preview save", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("No profile was saved");
   await page.goto("/app/settings?mode=demo");
@@ -253,10 +285,10 @@ test("live gateway registration, profile, draft versions, niches and logout", as
   test.setTimeout(90000);
   const email = `ui-e2e-${crypto.randomUUID()}@example.com`;
   disposableEmail = email;
-  const password = `UI-test-${crypto.randomUUID()}`;
+  const password = crypto.randomUUID().slice(0, 7) + "$";
   const forbiddenRequests: string[] = [];
   page.on("request", (request) => {
-    if (/\/api\/(evidence|discover|validate|runs)/.test(request.url()))
+    if (/\/api\/(discover|validate|runs)/.test(request.url()))
       forbiddenRequests.push(request.method());
   });
   await page.goto("/auth/register");
@@ -270,30 +302,67 @@ test("live gateway registration, profile, draft versions, niches and logout", as
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/onboarding/);
-  await page.getByLabel("Skills", { exact: false }).fill("Python, React");
-  await page.getByLabel("Interests", { exact: false }).fill("education");
+  for (const skill of [
+    "Python",
+    "React",
+    "SQL",
+    "Git",
+    "Custom startup research",
+  ]) {
+    await page
+      .getByRole("combobox", { name: "Skills", exact: true })
+      .fill(skill);
+    await page
+      .getByRole("combobox", { name: "Skills", exact: true })
+      .press("Enter");
+  }
+  await page
+    .getByRole("combobox", { name: "Interests", exact: true })
+    .fill("Education");
+  await page
+    .getByRole("combobox", { name: "Interests", exact: true })
+    .press("Enter");
+  await page
+    .getByRole("combobox", { name: "Interests", exact: true })
+    .fill("Custom community learning");
+  await page
+    .getByRole("combobox", { name: "Interests", exact: true })
+    .press("Enter");
+  await page
+    .getByRole("combobox", { name: "Interests", exact: true })
+    .press("Escape");
   await page.getByRole("button", { name: "Save & open workspace" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await page
     .getByRole("link", { name: "Student profile", exact: true })
     .click();
   await page.getByLabel("Hours per week").fill("12");
+  await expect(
+    page.getByRole("button", {
+      name: "Remove skill Custom startup research",
+      exact: true,
+    }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Save profile", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Profile saved");
   await page.getByRole("link", { name: /Validate an idea/ }).click();
   await page.getByLabel("Idea title").fill("UI integration test draft");
   await page
-    .getByLabel("Describe the problem and your approach")
+    .getByLabel("Problem, first users and proposed scope")
     .fill("A disposable study-planning draft for browser integration testing.");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Draft saved");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Draft saved" }),
+  ).toBeVisible();
   await page
-    .getByLabel("Describe the problem and your approach")
+    .getByLabel("Problem, first users and proposed scope")
     .fill("Revised test scope for a smaller student planning draft.");
   await page
     .getByRole("button", { name: "Save new text version", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("version 2 saved");
+  await expect(
+    page.getByRole("status").filter({ hasText: "version 2 saved" }),
+  ).toBeVisible();
   await page
     .getByRole("link", { name: "Ideas & history", exact: true })
     .click();
@@ -314,10 +383,12 @@ test("live gateway registration, profile, draft versions, niches and logout", as
   await page.getByRole("link", { name: "New idea", exact: true }).click();
   await page.getByLabel("Idea title").fill("UI comparison test draft");
   await page
-    .getByLabel("Describe the problem and your approach")
+    .getByLabel("Problem, first users and proposed scope")
     .fill("Second disposable idea for comparing stored draft text.");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Draft saved");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Draft saved" }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Compare ideas", exact: true }).click();
   await page
     .getByLabel("First saved idea")
@@ -367,9 +438,14 @@ test("live gateway registration, profile, draft versions, niches and logout", as
   await page
     .getByRole("link", { name: "Evidence library", exact: true })
     .click();
-  await expect(
-    page.getByRole("textbox", { name: "Search evidence" }),
-  ).toBeDisabled();
+  await page.getByRole("textbox", { name: "Search evidence" }).fill("Python");
+  await page
+    .getByRole("button", { name: "Search corpus", exact: true })
+    .click();
+  await expect(page.getByText(/excerpts for/)).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(
+    "gateway route deferred",
+  );
   const stored = await page.evaluate(() => ({
     local: Object.keys(localStorage),
     session: Object.keys(sessionStorage),
@@ -388,6 +464,24 @@ test("live gateway registration, profile, draft versions, niches and logout", as
     .getByRole("link", { name: "Student profile", exact: true })
     .click();
   await expect(page.getByLabel("Hours per week")).toHaveValue("12");
+  await expect(
+    page.getByRole("button", {
+      name: "Remove skill Custom startup research",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Remove interest Education",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Remove interest Custom community learning",
+      exact: true,
+    }),
+  ).toBeVisible();
   await page.reload();
   await expect(page).toHaveURL(/auth\/login/);
   expect(forbiddenRequests).toEqual([]);

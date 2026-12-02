@@ -20,6 +20,7 @@ import { VerdictPage, WhatIfPage, ChallengePage } from "../features/Verdict";
 import { HistoryPage, ComparePage } from "../features/History";
 import { ActivityPage } from "../features/Activity";
 import { SettingsPage } from "../features/Settings";
+import { RunPage } from "../features/LiveWorkflow";
 import { AppLink, Icon } from "../components/ui";
 
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -109,6 +110,7 @@ export function App() {
                 <Route path="/app/evidence" element={<EvidencePage />} />
                 <Route path="/app/discover" element={<DiscoverPage />} />
                 <Route path="/app/validate" element={<ValidatePage />} />
+                <Route path="/app/runs/:id" element={<RunPage />} />
                 <Route path="/app/verdicts/:id" element={<VerdictPage />} />
                 <Route path="/app/what-if" element={<WhatIfPage />} />
                 <Route path="/app/challenges" element={<ChallengePage />} />

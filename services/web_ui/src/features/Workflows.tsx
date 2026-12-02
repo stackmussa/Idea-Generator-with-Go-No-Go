@@ -4,6 +4,7 @@ import { useWorkspace } from "../app/Workspace";
 import { future } from "../config/capabilities";
 import { demoIdeas, demoProfile } from "../fixtures/preview";
 import { ideaSchema, versionSchema } from "../services/contracts";
+import { LiveWorkflow } from "./LiveWorkflow";
 import {
   AppLink,
   Button,
@@ -81,6 +82,10 @@ export function StudentFit() {
   );
 }
 export function DiscoverPage() {
+  const { demo } = useWorkspace();
+  return demo ? <DiscoverPreview /> : <LiveWorkflow discover />;
+}
+function DiscoverPreview() {
   const { demo, setDemo } = useWorkspace();
   const [niche, setNiche] = useState("");
   const [preference, setPreference] = useState("balanced");
@@ -221,6 +226,10 @@ export function DiscoverPage() {
   );
 }
 export function ValidatePage() {
+  const { demo } = useWorkspace();
+  return demo ? <ValidatePreview /> : <LiveWorkflow />;
+}
+function ValidatePreview() {
   const { demo, setDemo, call, loadIdeas } = useWorkspace();
   const navigate = useNavigate();
   const [title, setTitle] = useState("");

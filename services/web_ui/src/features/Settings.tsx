@@ -141,26 +141,26 @@ export function SettingsPage() {
                 ],
                 [
                   "Evidence search",
-                  "not_integrated",
-                  "Public gateway route deferred",
+                  "connected",
+                  "Authenticated M1/M6 corpus search",
                   "Mussa & Nisar",
                 ],
                 [
                   "Idea generation & debate",
-                  "not_integrated",
-                  "Step 5 · M8/M3",
+                  "model",
+                  "Step 5 · M8/M3 · requires original BF16 Qwen",
                   "Nisar",
                 ],
                 [
                   "Scoring & deterministic verdict",
-                  "not_integrated",
-                  "Step 5 · M9/M10/M11",
+                  "model",
+                  "Step 5 · M9/M10/M11 · requires model readiness",
                   "Nisar & Mussa",
                 ],
                 [
                   "What-if & scored comparison",
-                  "not_integrated",
-                  "Step 5 · M11",
+                  "model",
+                  "Stored evaluations and versioned re-evaluation",
                   "Mussa",
                 ],
                 [
@@ -173,7 +173,11 @@ export function SettingsPage() {
                 <tr key={name}>
                   <td>{name}</td>
                   <td>
-                    <Status state={state as "connected" | "not_integrated"} />
+                    {state === "model" ? (
+                      <ModelAvailability />
+                    ) : (
+                      <Status state={state as "connected" | "not_integrated"} />
+                    )}
                   </td>
                   <td>{next}</td>
                   <td>{owner}</td>
@@ -191,3 +195,4 @@ export function SettingsPage() {
     </>
   );
 }
+import { ModelAvailability } from "./LiveWorkflow";
