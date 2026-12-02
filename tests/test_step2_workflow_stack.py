@@ -19,7 +19,7 @@ def test_gateway_to_runtime_tools_knowledge_and_mock_model() -> None:
     user_id: UUID | None = None
     with httpx.Client(base_url=os.environ["STEP2_GATEWAY_URL"], timeout=5) as client:
         try:
-            credentials = {"email": email, "password": secrets.token_urlsafe(24)}
+            credentials = {"email": email, "password": (secrets.token_urlsafe(24) + "!")}
             registered = client.post("/auth/register", json=credentials)
             assert registered.status_code == 201
             user_id = UUID(registered.json()["id"])
@@ -27,7 +27,7 @@ def test_gateway_to_runtime_tools_knowledge_and_mock_model() -> None:
             assert login.status_code == 200
             client.headers["Authorization"] = "Bearer " + login.json()["access_token"]
             profile = {
-                "skills": ["Python"],
+                "skills": ["Python", "React", "SQL", "Git", "Problem solving"],
                 "hours_per_week": 10,
                 "weeks_available": 12,
                 "team_size": 2,

@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 .venv/
+.venv-model/
 venv/
 __pycache__/
 *.py[cod]
@@ -17,6 +18,12 @@ build/
 *.pem
 *.key
 credentials*
+Idea_Generator_Complete_Project_Plan.md
+Idea_Generator_Detailed_Work_Distribution.md
+Idea_Generator_Complete_Project_Workflow.md
+Idea_Generator_Revised_Workflow_UI_First.md
+prompt*.md
+step*_prompt*.md
 kubeconfig*
 .aws/
 *.safetensors

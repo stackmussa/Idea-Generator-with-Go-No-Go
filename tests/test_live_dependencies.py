@@ -40,7 +40,7 @@ def test_real_redis_session_ttl_revocation_and_atomic_limits() -> None:
 @pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="TEST_DATABASE_URL not configured")
 def test_postgres_serializes_profile_and_idea_versions(engine: Engine) -> None:
     data = StudentProfileInput(
-        skills=["Python"],
+        skills=["Python", "React", "SQL", "Git", "Problem solving"],
         hours_per_week=10,
         weeks_available=12,
         team_size=2,

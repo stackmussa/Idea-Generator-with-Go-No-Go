@@ -12,6 +12,7 @@ Object.defineProperty(window, "matchMedia", {
   })),
 });
 window.scrollTo = vi.fn();
+HTMLElement.prototype.scrollIntoView = vi.fn();
 HTMLDialogElement.prototype.showModal = function () {
   this.open = true;
 };

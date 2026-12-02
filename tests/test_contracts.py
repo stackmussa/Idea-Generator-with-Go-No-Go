@@ -21,7 +21,7 @@ from shared.contracts import (
 
 def profile_payload() -> dict[str, object]:
     return {
-        "skills": ["Python", "React"],
+        "skills": ["Python", "React", "SQL", "Git", "Problem solving"],
         "hours_per_week": 10,
         "weeks_available": 12,
         "team_size": 2,
@@ -72,15 +72,55 @@ def test_profile_rejects_invalid_or_server_owned_fields(field: str, value: objec
         StudentProfileInput.model_validate(payload)
 
 
-def test_profile_allows_beginner_and_trims_labels() -> None:
+def test_profile_trims_labels_and_reads_legacy_profiles() -> None:
     payload = profile_payload()
-    payload["skills"] = []
+    payload["skills"] = [" Python ", "React", "SQL", "Git", "Research"]
     payload["interests"] = [" education "]
     assert StudentProfileInput.model_validate(payload).interests == ["education"]
+    with pytest.raises(ValidationError):
+        StudentProfileInput.model_validate(payload | {"skills": []})
+    legacy = StudentProfileResponse.model_validate(
+        payload
+        | {"skills": [], "user_id": uuid4(), "profile_version": 1, "updated_at": datetime.now(UTC)}
+    )
+    assert legacy.skills == []
+
+
+@pytest.mark.parametrize(
+    "count,valid", [(0, False), (4, False), (5, True), (20, True), (21, False)]
+)
+def test_profile_skill_selection_bounds(count: int, valid: bool) -> None:
+    payload = profile_payload() | {"skills": [f"Custom skill {i}" for i in range(count)]}
+    if valid:
+        assert len(StudentProfileInput.model_validate(payload).skills) == count
+    else:
+        with pytest.raises(ValidationError):
+            StudentProfileInput.model_validate(payload)
+
+
+@pytest.mark.parametrize("password", ["1234567$", "abcdefg@", "welcome#", "custom &"])
+def test_eight_character_registration_password_with_special(password: str) -> None:
+    assert (
+        RegistrationRequest(email="u@example.com", password=password).password.get_secret_value()
+        == password
+    )
+
+
+@pytest.mark.parametrize("password", ["short!", "abcdefgh", "abcdefg ", "a" * 129 + "!"])
+def test_registration_rejects_missing_symbol_or_invalid_length(password: str) -> None:
+    with pytest.raises(ValidationError):
+        RegistrationRequest(email="u@example.com", password=password)
+
+
+def test_legacy_login_does_not_require_new_registration_composition() -> None:
+    assert (
+        LoginRequest(email="u@example.com", password="old password").password.get_secret_value()
+        == "old password"
+    )
 
 
 def test_credentials_normalize_email_without_changing_password() -> None:
-    password = "  a long password  "
+    password = "  a long password!  "
     for schema in (RegistrationRequest, LoginRequest):
         value = schema(email="  Student@Example.COM ", password=password)
         assert value.email == "student@example.com"
@@ -92,7 +132,7 @@ def test_credentials_normalize_email_without_changing_password() -> None:
 @pytest.mark.parametrize(
     "email,password",
     [
-        ("not-an-email", "a long password"),
+        ("not-an-email", "a long password!"),
         ("student@example.com", "short"),
         ("student@example.com", "a" * 129),
     ],

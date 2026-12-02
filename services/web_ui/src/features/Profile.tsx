@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useWorkspace } from "../app/Workspace";
 import { demoProfile } from "../fixtures/preview";
+import { ProfileSelect } from "../components/ProfileSelect";
+import { skillCatalog, interestCatalog } from "../config/profile-options";
 import {
   profileInput,
   profileSchema,
@@ -22,7 +24,7 @@ export function ProfilePage({ onboarding = false }: { onboarding?: boolean }) {
   const current = workspace.demo ? demoProfile : workspace.profile;
   const [form, setForm] = useState<ProfileInput>(() =>
     current
-      ? profileInput.parse({
+      ? {
           skills: current.skills,
           interests: current.interests,
           hours_per_week: current.hours_per_week,
@@ -30,7 +32,7 @@ export function ProfilePage({ onboarding = false }: { onboarding?: boolean }) {
           team_size: current.team_size,
           compute: current.compute,
           goal: current.goal,
-        })
+        }
       : {
           skills: [],
           interests: [],
@@ -41,8 +43,6 @@ export function ProfilePage({ onboarding = false }: { onboarding?: boolean }) {
           goal: "course_project",
         },
   );
-  const [skills, setSkills] = useState(form.skills.join(", "));
-  const [interests, setInterests] = useState(form.interests.join(", "));
   const [error, setError] = useState<unknown>(null);
   const [validation, setValidation] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,16 +59,7 @@ export function ProfilePage({ onboarding = false }: { onboarding?: boolean }) {
     setValidation("");
     setError(null);
     setSaved(false);
-    const split = (value: string) =>
-      value
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-    const checked = profileInput.safeParse({
-      ...form,
-      skills: split(skills),
-      interests: split(interests),
-    });
+    const checked = profileInput.safeParse(form);
     if (!checked.success) {
       setValidation(
         checked.error.issues
@@ -122,33 +113,23 @@ export function ProfilePage({ onboarding = false }: { onboarding?: boolean }) {
             className="form-stack"
             aria-describedby={validation ? "profile-validation" : undefined}
           >
-            <label>
-              Skills
-              <input
-                value={skills}
-                maxLength={3300}
-                onChange={(e) => {
-                  setSkills(e.target.value);
-                  setSaved(false);
-                }}
-                placeholder="Python, React, user research"
-                aria-describedby="skills-help"
-              />
-              <span className="field-help" id="skills-help">
-                Comma-separated, up to 50 unique skills. Starting fresh? Leave
-                this empty.
-              </span>
-            </label>
-            <label>
-              Interests
-              <input
-                value={interests}
-                maxLength={2000}
-                onChange={(e) => setInterests(e.target.value)}
-                placeholder="Education, productivity, climate"
-              />
-              <span className="field-help">Up to 30 unique interests.</span>
-            </label>
+            <ProfileSelect
+              label="Skills"
+              singular="skill"
+              catalog={skillCatalog}
+              value={form.skills}
+              min={5}
+              max={20}
+              onChange={(value) => update("skills", value)}
+            />
+            <ProfileSelect
+              label="Interests"
+              singular="interest"
+              catalog={interestCatalog}
+              value={form.interests}
+              max={30}
+              onChange={(value) => update("interests", value)}
+            />
             <div className="two-grid">
               <label>
                 Hours per week
