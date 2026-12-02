@@ -1,5 +1,11 @@
 # Step 4 interface, API inventory and Nisar handoff
 
+**2026-12-02 update:** Step 5 producer/consumer code is now implemented locally.
+The historical table below describes Step 4. Current run/result/history/what-if
+and comparison endpoints, model-offline behavior and outstanding real-model
+acceptance gates are recorded in [STEP5.md](STEP5.md). Real BF16 E2E remains
+NOT VERIFIED; no integration success or team approval is inferred from fixtures.
+
 Checkpoint: 2026-12-01. Owner: Mussa, with Codex assistance. Baseline main
 `1e60208` includes the completed Step 3 counterpart reviews and merges. Sources
 read: both official PDFs, the complete project plan, original workflow,
@@ -8,15 +14,15 @@ schemas/docs/services/tests. No required source file was missing. Official
 requirements outrank proposed plans. Revised Steps 5/6/7/8 now mean AI workflows,
 fine-tuning/safety/AgenticOps, deployment, and final verification respectively.
 
-User decision: **keep evidence search unintegrated**. The internal M6 `/search`
-is not a browser API. No `/evidence/search` route or direct internal browser
-call was added. M7's existing authenticated niche response still supplies real
-quoted citations. This distinction must survive future UI changes.
+Updated user decision (2026-12-01): **connect evidence search through the public
+gateway**, replacing the earlier deferral. Authenticated M1 POST /evidence/search
+reuses canonical M6 SearchRequest/SearchResponse. Browser access to internal M6
+remains prohibited. No AI workflow or verdict algorithm was added.
 
 ## Routes and verified boundaries
 
 All live calls below pass through M1, using the current opaque bearer token
-after login. M2 schemas are `m1-m2.v1`; real M7 analysis is `m7-rules-v1.1`.
+after login. M2 schemas are `m1-m2.v1.1`; real M7 analysis is `m7-rules-v1.1`.
 Success payloads are runtime-validated in `services/web_ui/src/services/contracts.ts`.
 Errors retain canonical `{error:{code,message},request_id}` envelopes but the
 browser displays a safe local message. No raw traceback or request body is
@@ -24,11 +30,11 @@ rendered. Pagination and source/date filters are described per row.
 
 | Screen / route | Current gateway API and response | State / verification | Owner and next step |
 |---|---|---|---|
-| Public `/`, auth `/auth/register`, `/auth/login` | POST `/auth/register` → UserResponse (201); POST `/auth/login` → SessionResponse | Connected; real browser registration/login; email and password 12–128 validation | Mussa M1/M2; no reset/refresh APIs yet |
+| Public `/`, auth `/auth/register`, `/auth/login` | POST `/auth/register` → UserResponse (201); POST `/auth/login` → SessionResponse | Connected; real browser registration/login; registration passwords 8–128 with a special character; compatible existing login | Mussa M1/M2; no reset/refresh APIs yet |
 | `/onboarding`, `/profile` | GET/PUT `/profile` → StudentProfileResponse; missing profile is 404 | Connected; creation, update, version and re-login persistence checked | Mussa M2; profile lists/enums/bounds follow canonical Pydantic |
 | `/app` | GET `/ideas?limit=100&offset=0`; GET `/health`, `/ready` | Connected for saved records/readiness; usage/cost not fabricated | Mussa M1/M2; readiness currently probes M2, not all AI services |
 | `/app/niches` | POST `/niches/analyze` with months 6/12/24 and optional source → NicheAnalysis | Connected; real M7, corpus counts, sparse-data limits and citation provenance | Mussa M7; Nisar M6 supports canonical cards/classifications |
-| `/app/evidence` | No approved public search endpoint | Not integrated; search disabled outside explicit demo | Nisar M6 + Mussa M1; future route requires shared agreement/user steering |
+| `/app/evidence` | POST `/evidence/search` → canonical SearchResponse | Connected; authenticated source/niche/since/limit search and exact citation details | Mussa M1/UI, existing Nisar M6 reused unchanged |
 | `/app/discover` | Existing POST `/discover` + GET `/runs/{id}` return **Step 2 foundation mock**, not product ideas | Not integrated for generation; explicit synthetic ranking/preferences | Mussa UI, Nisar M3/M8/M9; real Step 5 agent orchestration |
 | `/app/validate` | POST `/ideas` source=own → IdeaResponse; POST `/ideas/{id}/versions` → IdeaVersionResponse | Connected for draft saving/versioning; AI validation unintegrated | Mussa M1/M2/M11 and Nisar M3/M9/M10; Step 5 scoring/gates |
 | `/app/verdicts/:id` | No real verdict endpoint | Not integrated; four labeled fixture outcomes, six dimensions, gates, confidence, evidence, stability | Mussa M11 (Step 5); no frontend verdict computation |

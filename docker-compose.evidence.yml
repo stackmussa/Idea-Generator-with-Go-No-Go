@@ -86,3 +86,4 @@ services:
   gateway:
     environment:
       NICHE_SERVICE_URL: http://niche-analyst:8000
+      KNOWLEDGE_SERVICE_URL: http://knowledge-live:8000

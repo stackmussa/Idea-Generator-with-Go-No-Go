@@ -1,4 +1,7 @@
 # Setup guide
+
+Current laptop resource profile (2026-12-02): use the low-memory commands below.
+They supersede the original uncapped startup instructions for this 8 GB machine.
 Use Windows PowerShell in C:\SCD_Project unless stated otherwise. Read ENVIRONMENT_AUDIT.md and VALIDATION.md for observed status.
 
 1. Start Docker Desktop: `docker desktop start`. Success: `docker info` shows a Server section.
@@ -12,7 +15,63 @@ Use Windows PowerShell in C:\SCD_Project unless stated otherwise. Read ENVIRONME
 
 No main protection, visibility, permissions, pushes or merges were changed. See DEVELOPMENT_GUIDE.md for the approval-required GitHub settings.
 
-Current machine update: Python 3.12, .venv, GitHub CLI, Docker integration and cluster are now prepared. Do not reinstall. Use the existing .env and .venv. GitHub sign-in is the remaining user step. Infrastructure containers are stopped; `docker compose up -d --wait` restarts them. Cluster is left running. On this memory-limited machine, `minikube stop -p idea-validator` before running the full Compose stack is recommended.
+## 8 GB laptop: bounded Docker/WSL profile
+
+At the user's request, `C:\Users\User\.wslconfig` was created with:
+
+```ini
+[wsl2]
+memory=2GB
+processors=4
+swap=1GB
+
+[experimental]
+autoMemoryReclaim=dropCache
+```
+
+This is a machine setting, outside Git, and applies to **all WSL 2 distributions**,
+including Ubuntu and Docker Desktop. Docker was restarted after confirming no
+other distributions were running. It reports 1,998,118,912 bytes of Linux usable
+memory and four CPUs; kernel overhead makes usable memory slightly below 2 GiB.
+The 1 GiB swap file is disk-backed headroom, not additional physical RAM. Windows
+Docker Desktop processes are separate from this VM cap. Automatic cache reclaim
+returns unused Linux page-cache memory to Windows after builds.
+See [Microsoft's settings reference](https://learn.microsoft.com/en-us/windows/wsl/wsl-config)
+and [Docker's WSL guidance](https://docs.docker.com/desktop/features/wsl/).
+
+Apply `docker-compose.laptop.yml` **last**. It limits each app/data container and
+tunes Postgres buffers/connections, Redis memory (no eviction of live sessions),
+Qdrant worker counts and CPU use. Existing volumes and records are preserved.
+For the basic accounts/evidence application:
+
+```powershell
+docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.laptop.yml --profile app --profile evidence up -d --wait gateway niche-analyst
+```
+
+For the Step 5 service topology, set the private `WORKFLOW_SERVICE_TOKEN` and
+`STEP5_SCORER_URL` in ignored `.env`, then:
+
+```powershell
+docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 build profile gateway orchestrator ideation validation-agents verdict-engine
+docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 up -d --wait gateway orchestrator ideation validation-agents verdict-engine
+```
+
+Build sequentially (`--parallel 1`). Do not start the ingestion job, Step 2 mock
+services or Minikube alongside this stack. The earlier Minikube 3072 MB command
+exceeds this new 2 GB VM cap; revisit the resource budget for that later phase.
+The React development server runs on Windows using its README instructions.
+M10 remains a separate private original-BF16 model endpoint: these limits do not
+make a 3.1 GB checkpoint plus its runtime fit inside a 2 GB VM. AI readiness stays
+unavailable until the actual required model endpoint is running.
+
+Verified locally: all eleven app/data containers healthy; the real browser
+registration/profile/draft/version/comparison/niche/evidence/logout journey
+passed. Combined container usage after that journey was about 0.82 GiB; limits
+are caps, not fixed reservations. No OOM restart was observed. This is a measured
+student-development workload, not a guarantee for larger datasets/concurrency.
+Use `docker stats --no-stream` and `docker inspect` to check usage/OOM state.
+
+Historical initial-setup note (superseded): Python 3.12, .venv, GitHub CLI, Docker integration and Minikube were prepared during the first audit. Current runtime status and startup commands are in the laptop resource profile above and STEP5.md. Do not reinstall these tools or use the earlier 3072 MB Minikube command with the active 2 GB WSL cap.
 
 ## Ubuntu development environment now verified
 In Ubuntu terminal, project directory `/mnt/c/SCD_Project`:

@@ -1,0 +1,44 @@
+# Apply last, after base + evidence (+ step5 when needed).
+# Development limits for an 8 GB Windows laptop. M10 weights run separately.
+services:
+  postgres:
+    mem_limit: 256m
+    cpus: 1
+    command: [postgres, -c, shared_buffers=32MB, -c, work_mem=2MB, -c, maintenance_work_mem=32MB, -c, max_connections=40, -c, max_parallel_workers_per_gather=0]
+  redis:
+    mem_limit: 64m
+    cpus: 0.5
+    command: [redis-server, --appendonly, 'yes', --maxmemory, 48mb, --maxmemory-policy, noeviction]
+  qdrant:
+    mem_limit: 192m
+    cpus: 1
+    environment:
+      QDRANT__STORAGE__PERFORMANCE__MAX_SEARCH_THREADS: 1
+      QDRANT__STORAGE__OPTIMIZERS__MAX_OPTIMIZATION_THREADS: 1
+  gateway:
+    mem_limit: 96m
+    cpus: 0.5
+  profile:
+    mem_limit: 160m
+    cpus: 1
+  profile-migrate:
+    mem_limit: 128m
+    cpus: 0.5
+  knowledge-migrate:
+    mem_limit: 128m
+    cpus: 0.5
+  knowledge-live:
+    mem_limit: 384m
+    cpus: 1
+    environment:
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+  niche-analyst:
+    mem_limit: 128m
+    cpus: 0.5
+  niche-migrate:
+    mem_limit: 128m
+    cpus: 0.5
+  orchestrator:
+    mem_limit: 128m
+    cpus: 0.5

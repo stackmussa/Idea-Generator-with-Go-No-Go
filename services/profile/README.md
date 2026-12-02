@@ -37,6 +37,13 @@ body user_id. POST /auth/logout revokes the current bearer session. /health is
 process liveness; /ready checks the actual migration head, DB query and Redis.
 SQL/Redis failures return safe 503 errors; no in-memory production fallback.
 
+The user's 2026-12-01 revision adopts `m1-m2.v1.1`: new registration passwords
+must be 8–128 characters and include a non-alphanumeric, non-whitespace special
+character. Existing password hashes/logins stay compatible. New profile writes
+require 5–20 unique skills; interests remain optional up to 30. Legacy profiles
+remain readable so owners can update them. Custom labels use the existing
+per-student JSON arrays; there is no global catalog insertion or migration.
+
 Passwords use salted Argon2id (19 MiB, 2 iterations, 1 lane), following the
 [OWASP guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 At most two hashes run concurrently per process to bound laptop memory. Redis

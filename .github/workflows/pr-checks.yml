@@ -29,6 +29,14 @@ jobs:
         run: docker compose -f docker-compose.yml -f docker-compose.evidence.yml --profile evidence config --quiet
       - name: Validate versioned verdict configuration
         run: python -m json.tool config/verdict-v1.json > /dev/null
+      - name: Validate Step 5 private-model topology (no model downloads)
+        env:
+          POSTGRES_PASSWORD: ci-validation-placeholder
+          WORKFLOW_SERVICE_TOKEN: ci-only-placeholder-of-at-least-32-characters
+          STEP5_SCORER_URL: http://model-fixture:8000
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml --profile app --profile evidence --profile step5 config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 config --quiet
       - name: Start foundation and Step 3 integration services
         env:
           POSTGRES_PASSWORD: ci-validation-placeholder
@@ -102,25 +110,25 @@ jobs:
         run: |
           docker build -f services/gateway/Dockerfile -t gateway:${{ github.sha }} .
           docker image save -o output/security/ci/gateway.tar gateway:${{ github.sha }}
-          docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --input /scan/gateway.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
+          docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --db-repository ghcr.io/aquasecurity/trivy-db:2 --input /scan/gateway.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
       - name: Build and scan M2
         run: |
           docker build -f services/profile/Dockerfile -t profile:${{ github.sha }} .
           docker image save -o output/security/ci/profile.tar profile:${{ github.sha }}
-          docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --input /scan/profile.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
+          docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --db-repository ghcr.io/aquasecurity/trivy-db:2 --input /scan/profile.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
       - name: Build and scan Nisar's foundation images
         run: |
-          for service in tool_layer knowledge_base scorer orchestrator niche_analyst; do
+          for service in tool_layer knowledge_base scorer orchestrator niche_analyst ideation validation verdict_engine; do
             docker build -f services/$service/Dockerfile -t $service:${{ github.sha }} .
             docker image save -o output/security/ci/$service.tar $service:${{ github.sha }}
-            docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --input /scan/$service.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
+            docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --db-repository ghcr.io/aquasecurity/trivy-db:2 --input /scan/$service.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
             rm output/security/ci/$service.tar
           done
       - name: Build and scan the ingestion job
         run: |
           docker build -f jobs/ingestion/Dockerfile -t ingestion:${{ github.sha }} .
           docker image save -o output/security/ci/ingestion.tar ingestion:${{ github.sha }}
-          docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --input /scan/ingestion.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
+          docker run --rm -v "$PWD/output/security/ci:/scan:ro" -v scd-trivy-cache:/root/.cache aquasec/trivy:0.76.2 image --db-repository ghcr.io/aquasecurity/trivy-db:2 --input /scan/ingestion.tar --scanners vuln --exit-code 1 --severity CRITICAL --no-progress
   secret-scan:
     runs-on: ubuntu-latest
     steps:

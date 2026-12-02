@@ -2,6 +2,7 @@
 .env
 .env.*
 .venv
+.venv-model
 node_modules
 data
 models
