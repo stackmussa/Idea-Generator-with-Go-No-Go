@@ -270,8 +270,14 @@ test("live gateway registration, profile, draft versions, niches and logout", as
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/onboarding/);
-  await page.getByLabel("Skills", { exact: false }).fill("Python, React");
-  await page.getByLabel("Interests", { exact: false }).fill("education");
+  const skillInput = page.getByRole("combobox", { name: "Skills" });
+  for (const skill of ["Python", "React", "SQL", "TypeScript", "Research"]) {
+    await skillInput.fill(skill);
+    await skillInput.press("Enter");
+  }
+  const interestInput = page.getByRole("combobox", { name: "Interests" });
+  await interestInput.fill("Education");
+  await interestInput.press("Enter");
   await page.getByRole("button", { name: "Save & open workspace" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await page
