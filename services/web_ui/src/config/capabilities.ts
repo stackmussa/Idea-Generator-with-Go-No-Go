@@ -67,6 +67,6 @@ export const future = {
     owner: "Nisar & Mussa",
     step: 4,
     dependency:
-      "An agreed public gateway route for M6 search (explicitly deferred)",
+      "Authenticated M1 POST /evidence/search with canonical M6 contracts",
   },
 };

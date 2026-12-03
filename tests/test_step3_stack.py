@@ -73,7 +73,7 @@ def run_acceptance(source: str | None, minimum: int = 0) -> None:
                     db.commit()
             credentials = {
                 "email": f"joint-step3-{uuid4().hex}@example.com",
-                "password": secrets.token_urlsafe(24),
+                "password": (secrets.token_urlsafe(24) + "!"),
             }
             registered = client.post("/auth/register", json=credentials)
             assert registered.status_code == 201
@@ -85,7 +85,7 @@ def run_acceptance(source: str | None, minimum: int = 0) -> None:
                 client.put(
                     "/profile",
                     json={
-                        "skills": ["Python"],
+                        "skills": ["Python", "React", "SQL", "Git", "Problem solving"],
                         "hours_per_week": 10,
                         "weeks_available": 12,
                         "team_size": 2,

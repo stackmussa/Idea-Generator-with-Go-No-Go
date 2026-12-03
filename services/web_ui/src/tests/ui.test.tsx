@@ -8,6 +8,23 @@ function open(path: string) {
   render(<App />);
 }
 describe("real and preview user boundaries", () => {
+  it("requires a special character before submitting registration", async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    open("/auth/register");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("minlength", "8");
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "student@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "abcdefgh" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "special character",
+    );
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it.each(["login", "register"])(
     "blocks account writes even on a direct demo %s URL",
     async (route) => {
@@ -83,16 +100,19 @@ describe("real and preview user boundaries", () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
     open("/profile?mode=demo");
-    fireEvent.change(screen.getByLabelText(/Skills/), {
-      target: { value: "Python, python" },
-    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove skill Python" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Preview save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /each label once/i,
+      /at least 5 skills/i,
     );
-    fireEvent.change(screen.getByLabelText(/Skills/), {
-      target: { value: "Python, React" },
+    fireEvent.change(screen.getByRole("combobox", { name: "Skills" }), {
+      target: { value: "My research craft" },
     });
+    fireEvent.click(
+      screen.getByRole("option", { name: /Add.*My research craft/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Preview save" }));
     expect(
       await screen.findByText("Demo form checked. No profile was saved."),

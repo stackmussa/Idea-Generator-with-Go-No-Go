@@ -5,9 +5,9 @@ there is no new component framework. Backend contracts remain Python/Pydantic.
 Step 3 is merged on main (PRs #18, #20 and merge record #21). Step 4 introduces
 the interface; Step 5 AI results and Step 6 live AgenticOps are still pending.
 Read [the integration and handoff record](../../docs/UI_INTEGRATION.md) before
-wiring additional endpoints. Evidence search is deliberately unintegrated at
-the user's request. No gateway, service, model, database or verdict algorithm
-has been changed to make a preview look live.
+wiring additional endpoints. Authenticated evidence search uses the M1 gateway
+and canonical M6 contract. Step 5 model and verdict previews stay labeled until
+their real workflows pass acceptance.
 
 ## Run
 
@@ -56,7 +56,7 @@ pnpm test:e2e
 Set `UI_LIVE_API=1` to include the real gateway browser test. Use a disposable
 local development stack: it registers a unique `ui-e2e-<uuid>@example.com`
 account, writes a profile and draft/text versions, then tests persistence and
-logout. It never runs generation, evidence search, a paid action or a real
+logout. It never runs generation, a paid action or a real
 verdict. Its after-test cleanup invokes the project's Python/SQLAlchemy to
 remove only that exact generated account and its records. Supply a local
 `TEST_DATABASE_URL` or the existing root `.env`; optional `UI_TEST_PYTHON`
@@ -75,7 +75,7 @@ avoid recording entered credentials. Tests use disposable credentials only.
 
 ## Design and implementation
 
-The "Evidence Intelligence Studio" uses navy surfaces, mint actions and violet
+The "Evidence Intelligence Studio" uses restrained charcoal surfaces and mint actions
 preview states, with deliberate light-mode equivalents. Token definitions,
 type scale, 4/8px spacing, radii, focus rings and reduced-motion rules live in
 `src/styles/global.css`. Charts include text alternatives, every outcome has

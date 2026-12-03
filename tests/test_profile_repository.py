@@ -24,7 +24,7 @@ def test_migration_matches_models_and_is_repeatable(engine: Engine) -> None:
 
 def test_profile_persists_and_versions_updates(engine: Engine) -> None:
     profile = StudentProfileInput(
-        skills=["Python"],
+        skills=["Python", "React", "SQL", "Git", "Problem solving"],
         hours_per_week=10,
         weeks_available=12,
         team_size=2,

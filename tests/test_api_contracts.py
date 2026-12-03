@@ -96,7 +96,7 @@ def test_request_id_is_reused_only_if_valid_uuid() -> None:
 def test_login_contract_returns_token_without_masking_it() -> None:
     with TestClient(contract_app()) as client:
         response = client.post(
-            "/auth/login", json={"email": "u@example.com", "password": "a long password"}
+            "/auth/login", json={"email": "u@example.com", "password": "a long password!"}
         )
         assert response.json() == {
             "access_token": "s" * 43,
@@ -122,7 +122,7 @@ def test_openapi_documents_the_errors_actually_returned() -> None:
 def test_registration_returns_public_fields_only() -> None:
     with TestClient(contract_app()) as client:
         response = client.post(
-            "/auth/register", json={"email": "U@example.com", "password": "a long password"}
+            "/auth/register", json={"email": "U@example.com", "password": "a long password!"}
         )
         assert response.status_code == 201
         assert UserResponse.model_validate(response.json()).email == "u@example.com"
@@ -131,7 +131,7 @@ def test_registration_returns_public_fields_only() -> None:
 
 def test_profile_request_and_response_share_one_schema() -> None:
     payload = {
-        "skills": ["Python"],
+        "skills": ["Python", "React", "SQL", "Git", "Problem solving"],
         "hours_per_week": 10,
         "weeks_available": 12,
         "team_size": 2,

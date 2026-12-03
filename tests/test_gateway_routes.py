@@ -11,7 +11,7 @@ from services.gateway.app import create_app
 def test_gateway_passes_credentials_without_masking_or_accepting_user_headers() -> None:
     def upstream(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/auth/login"
-        assert json.loads(request.content)["password"] == "  a long password  "
+        assert json.loads(request.content)["password"] == "  a long password!  "
         assert "X-User-ID" not in request.headers
         return httpx.Response(
             200, json={"access_token": "a" * 43, "token_type": "bearer", "expires_in": 3600}
@@ -20,7 +20,7 @@ def test_gateway_passes_credentials_without_masking_or_accepting_user_headers() 
     with TestClient(create_app(transport=httpx.MockTransport(upstream))) as client:
         response = client.post(
             "/auth/login",
-            json={"email": "U@example.com", "password": "  a long password  "},
+            json={"email": "U@example.com", "password": "  a long password!  "},
             headers={"X-User-ID": "fake"},
         )
         assert response.status_code == 200 and response.json()["access_token"] == "a" * 43
@@ -57,7 +57,7 @@ def test_gateway_rejects_bad_upstream_contract_and_redirects() -> None:
 
         with TestClient(create_app(transport=httpx.MockTransport(upstream))) as client:
             response = client.post(
-                "/auth/login", json={"email": "u@example.com", "password": "a long password"}
+                "/auth/login", json={"email": "u@example.com", "password": "a long password!"}
             )
             assert response.status_code == 502 and "private" not in response.text
 
@@ -103,6 +103,6 @@ def test_registration_uses_public_response_contract() -> None:
 
     with TestClient(create_app(transport=httpx.MockTransport(upstream))) as client:
         response = client.post(
-            "/auth/register", json={"email": "u@example.com", "password": "a long password"}
+            "/auth/register", json={"email": "u@example.com", "password": "a long password!"}
         )
         assert response.status_code == 201 and "password" not in response.text

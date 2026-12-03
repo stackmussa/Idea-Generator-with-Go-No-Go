@@ -25,7 +25,7 @@ def client(engine: Engine, store: MemoryStore) -> Iterator[TestClient]:
 
 
 def account(client: TestClient, email: str = "user@example.com") -> tuple[str, str]:
-    data = {"email": email, "password": "a long password"}
+    data = {"email": email, "password": "a long password!"}
     registered = client.post("/auth/register", json=data)
     assert registered.status_code == 201, registered.text
     login = client.post("/auth/login", json=data)
@@ -35,7 +35,7 @@ def account(client: TestClient, email: str = "user@example.com") -> tuple[str, s
 
 def profile_payload() -> dict[str, object]:
     return {
-        "skills": ["Python"],
+        "skills": ["Python", "React", "SQL", "Git", "Problem solving"],
         "hours_per_week": 10,
         "weeks_available": 12,
         "team_size": 2,
@@ -48,7 +48,7 @@ def test_registration_login_and_logout(client: TestClient, store: MemoryStore) -
     user_id, token = account(client)
     assert (
         client.post(
-            "/auth/register", json={"email": "USER@example.com", "password": "another password"}
+            "/auth/register", json={"email": "USER@example.com", "password": "another password!"}
         ).status_code
         == 409
     )
@@ -60,7 +60,7 @@ def test_registration_login_and_logout(client: TestClient, store: MemoryStore) -
     assert (
         user_id
         not in client.post(
-            "/auth/login", json={"email": "unknown@example.com", "password": "a long password"}
+            "/auth/login", json={"email": "unknown@example.com", "password": "a long password!"}
         ).text
     )
 
@@ -132,20 +132,20 @@ def test_auth_rate_limit(client: TestClient, store: MemoryStore) -> None:
     for _ in range(10):
         assert (
             client.post(
-                "/auth/login", json={"email": "absent@example.com", "password": "a long password"}
+                "/auth/login", json={"email": "absent@example.com", "password": "a long password!"}
             ).status_code
             == 401
         )
     assert (
         client.post(
-            "/auth/login", json={"email": "absent@example.com", "password": "a long password"}
+            "/auth/login", json={"email": "absent@example.com", "password": "a long password!"}
         ).status_code
         == 429
     )
     store.now += 61
     assert (
         client.post(
-            "/auth/login", json={"email": "absent@example.com", "password": "a long password"}
+            "/auth/login", json={"email": "absent@example.com", "password": "a long password!"}
         ).status_code
         == 401
     )

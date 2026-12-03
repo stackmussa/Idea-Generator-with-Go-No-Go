@@ -28,8 +28,11 @@ describe("canonical browser contracts", () => {
   };
   it("accepts official profile enums and trims labels", () => {
     expect(
-      profileInput.parse({ ...input, skills: [" Python "] }).skills,
-    ).toEqual(["Python"]);
+      profileInput.parse({
+        ...input,
+        skills: [" Python ", "React", "SQL", "Git", "Research"],
+      }).skills[0],
+    ).toEqual("Python");
   });
   it.each([
     { hours_per_week: 169 },
@@ -37,6 +40,8 @@ describe("canonical browser contracts", () => {
     { team_size: 1.5 },
     { compute: "cluster" },
     { skills: ["Python", "python"] },
+    { skills: [] },
+    { skills: Array.from({ length: 21 }, (_, i) => `Skill ${i}`) },
     { interests: Array(31).fill("x") },
     { unexpected: true },
   ])("rejects invalid profile %j", (invalid) => {

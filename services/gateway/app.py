@@ -13,6 +13,7 @@ from services.gateway.middleware import RequestLimits
 from services.gateway.routes import router
 from services.gateway.workflows import router as workflow_router
 from services.gateway.niches import router as niche_router
+from services.gateway.evidence import router as evidence_router
 
 
 def create_app(
@@ -23,6 +24,7 @@ def create_app(
     orchestrator_url: str | None = None,
     orchestrator_transport: httpx.AsyncBaseTransport | None = None,
     niche_transport: httpx.AsyncBaseTransport | None = None,
+    knowledge_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     """Create a gateway with a bounded internal HTTP client; never follow redirects."""
     upstream = profile_url or os.environ.get("PROFILE_SERVICE_URL") or "http://profile:8000"
@@ -31,6 +33,17 @@ def create_app(
         raise ValueError("PROFILE_SERVICE_URL must be an HTTP service URL without credentials")
     if url.query or url.fragment or url.path not in {"", "/"}:
         raise ValueError("PROFILE_SERVICE_URL must contain only a service origin")
+    knowledge_url = os.getenv("KNOWLEDGE_SERVICE_URL", "http://knowledge-base:8000")
+    knowledge_origin = httpx.URL(knowledge_url)
+    if (
+        knowledge_origin.scheme not in {"http", "https"}
+        or not knowledge_origin.host
+        or knowledge_origin.userinfo
+        or knowledge_origin.query
+        or knowledge_origin.fragment
+        or knowledge_origin.path not in {"", "/"}
+    ):
+        raise ValueError("KNOWLEDGE_SERVICE_URL must contain only an HTTP service origin")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -56,7 +69,15 @@ def create_app(
                     transport=niche_transport,
                 ) as niche_client:
                     app.state.niche_client = niche_client
-                    yield
+                    async with httpx.AsyncClient(
+                        base_url=knowledge_url,
+                        timeout=15,
+                        follow_redirects=False,
+                        trust_env=False,
+                        transport=knowledge_transport,
+                    ) as knowledge_client:
+                        app.state.knowledge_client = knowledge_client
+                        yield
 
     app = FastAPI(title="Idea Generator Gateway", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
@@ -66,6 +87,7 @@ def create_app(
     app.include_router(router)
     app.include_router(workflow_router)
     app.include_router(niche_router)
+    app.include_router(evidence_router)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
