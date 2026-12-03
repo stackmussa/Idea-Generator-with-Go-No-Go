@@ -1,15 +1,15 @@
 # Idea Generator with Go / No-Go
 CS4032 Software Construction and Development. Team: Mussa Raza and Nisar Ahmad.
 
-Status: Step 3 evidence collection, retrieval and niche/trend foundations are reviewed and merged into main (PRs #18 and #20). A fresh real-service regression passed 134 tests. Full AI Discover/Validate workflows and the product UI remain planned. Discover will generate profile-fit, evidence-backed ideas; Validate will produce GO, PIVOT, NO-GO or INSUFFICIENT EVIDENCE through deterministic M11. BORDERLINE describes stability.
+Status: Step 3 is reviewed and merged (PRs #18 and #20). Step 4's React/TypeScript interface is implemented locally with real accounts, profiles, draft/text history and niche analysis, plus explicit previews for future capabilities. Publication and counterpart review are tracked in the AI/progress log. Full AI Discover/Validate, scoring/verdicts, critic and live AgenticOps remain future Steps 5–6. M11 will produce GO, PIVOT, NO-GO or INSUFFICIENT EVIDENCE; BORDERLINE describes stability.
 
-Planned stack: Python 3.12/FastAPI, React/TypeScript, Postgres, Redis, Qdrant, fine-tuned 1B-3B model, Docker, Kubernetes, GitHub Actions and Jenkins. FastAPI/Pydantic are adopted; other future technology choices remain documented recommendations.
+Current stack: Python 3.12/FastAPI/Pydantic, React/TypeScript/Vite, Postgres, Redis, Qdrant, Docker and GitHub Actions. Fine-tuned 1B–3B serving, application Kubernetes deployment and full Jenkins promotion remain later milestones.
 
 Start with [setup](docs/SETUP_GUIDE.md), [audit](docs/ENVIRONMENT_AUDIT.md), [validation](docs/VALIDATION.md), [architecture](docs/ARCHITECTURE.md), [official requirements](docs/PROJECT_REQUIREMENTS.md), [development workflow](docs/DEVELOPMENT_GUIDE.md), [decisions](docs/decisions), and [AI log](docs/ai-usage-log.md).
 
 Repository: services/ for future deployables; jobs/ for ingestion/training; schemas/ for contracts; config/ for initial verdict presets; eval/ for evaluation plans; k8s/ for initial manifests; docs/ for setup and requirements. Original PDFs are retained.
 
-Prerequisites: Docker Desktop Linux engine, Python 3.12 for service development; Minikube and kubectl for cluster validation. Copy .env.example to .env only if absent and replace the password locally, then `docker compose up -d --build --wait`. PostgreSQL, Redis and Qdrant bind only to localhost and persist in named volumes. There is no application UI to launch yet. `docker compose stop` stops infrastructure.
+Prerequisites: Docker Desktop Linux engine, Python 3.12 for service development; Minikube and kubectl for cluster validation; Node 24 and pnpm 11.25.0 for the UI. Copy .env.example to .env only if absent and replace the password locally, then `docker compose up -d --build --wait`. PostgreSQL, Redis and Qdrant bind only to localhost and persist in named volumes. Start the UI separately using [its README](services/web_ui/README.md). `docker compose stop` stops infrastructure.
 
 For the current M1/M2 foundation, see the service instructions below. The owner approved the initial publication and main protection; all subsequent work uses reviewed pull requests. Mussa owns this M1/M2 work; Nisar's modules remain separate.
 
@@ -32,7 +32,7 @@ Gateway API/docs: http://127.0.0.1:8000/docs . Read [M1](services/gateway/README
 and [M2](services/profile/README.md) for endpoints, migrations, security controls,
 configuration and the real-dependency test procedure. Keep existing .env secrets
 local. Stop Minikube first on this RAM-limited laptop. This starts no Nisar
-services or joint Discover/Validate workflow; there is no product web UI yet.
+services or joint Discover/Validate workflow. The Step 4 web client runs separately.
 
 
 Step 2 shared mock integration (reviewed and merged):
@@ -74,5 +74,13 @@ Use the evidence overlay plus step2 profile to run the authenticated gateway,
 M7 and M6 together. POST /niches/analyze returns stored named niches, monthly
 observations and exact evidence-linked gap candidates. Source-biased/sparse data
 produces insufficient_data; a candidate is not a proven market opportunity.
-The collected local corpus has 1546 real cards from three sources. Step 4 remains
-unimplemented. Review/publication status is recorded in the existing AI/progress log.
+The collected local corpus has 1546 real cards from three sources.
+
+Step 4 web UI: [run/check/design instructions](services/web_ui/README.md) and
+[route/API/readiness matrix, U1–U10 mapping and Nisar handoff](docs/UI_INTEGRATION.md).
+From `services/web_ui`, run `pnpm install --frozen-lockfile` then `pnpm dev`;
+open http://127.0.0.1:5173 . Demo mode is explicit, labeled and network-isolated.
+Evidence search remains unintegrated by user decision; real niche citations
+remain accessible. Future contracts are drafts for counterpart review, not
+live API claims. Progress and publication/review status remain in
+[the existing AI/progress log](docs/ai-usage-log.md).
