@@ -256,7 +256,7 @@ test("live gateway registration, profile, draft versions, niches and logout", as
   const password = `UI-test-${crypto.randomUUID()}`;
   const forbiddenRequests: string[] = [];
   page.on("request", (request) => {
-    if (/\/api\/(evidence|discover|validate|runs)/.test(request.url()))
+    if (/\/api\/(discover|validate|runs)/.test(request.url()))
       forbiddenRequests.push(request.method());
   });
   await page.goto("/auth/register");
@@ -373,9 +373,9 @@ test("live gateway registration, profile, draft versions, niches and logout", as
   await page
     .getByRole("link", { name: "Evidence library", exact: true })
     .click();
-  await expect(
-    page.getByRole("textbox", { name: "Search evidence" }),
-  ).toBeDisabled();
+  await page.getByRole("textbox", { name: "Search evidence" }).fill("student planning");
+  await page.getByRole("button", { name: "Search corpus" }).click();
+  await expect(page.locator("main")).toContainText("excerpts for");
   const stored = await page.evaluate(() => ({
     local: Object.keys(localStorage),
     session: Object.keys(sessionStorage),
