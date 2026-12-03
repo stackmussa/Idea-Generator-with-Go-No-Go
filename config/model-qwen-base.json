@@ -1,10 +1,18 @@
 {
-  "model": "Qwen/Qwen2.5-1.5B-Instruct",
-  "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "model": "Qwen/Qwen2.5-3B-Instruct",
+  "revision": "aa8e72537993ba99e69dfaafa59ed015b17504d1",
   "dtype": "bfloat16",
   "quantization": "none",
-  "parameters": 1543714304,
-  "verified_source": "https://huggingface.co/api/models/Qwen/Qwen2.5-1.5B-Instruct",
+  "parameters": 3085938688,
+  "verified_source": "https://huggingface.co/api/models/Qwen/Qwen2.5-3B-Instruct",
+  "license": "qwen-research",
+  "ollama": {
+    "tag": "qwen2.5:3b-instruct-q8_0",
+    "digest": "cd6aa8b25d7af6e11b3d06e0b5f318ab1cd6c9da19813f4bf21a33e1e278ce9a",
+    "size_bytes": 3285485678,
+    "architecture": "qwen2",
+    "quantization": "Q8_0"
+  },
   "context_length": 2048,
   "max_new_tokens": 256,
   "fine_tuned": false

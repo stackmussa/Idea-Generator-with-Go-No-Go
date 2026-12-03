@@ -56,7 +56,7 @@ def test_forbidden_model_substitutions(setting: dict[str, object]) -> None:
 
 def test_ram_guard_runs_before_imports_or_download(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("services.scorer.provider.free_memory_bytes", lambda: 2 * 1024**3)
-    with pytest.raises(ModelUnavailable, match="5 GiB"):
+    with pytest.raises(ModelUnavailable, match="8 GiB"):
         NativeQwen(ModelSettings()).load()
 
 

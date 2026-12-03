@@ -45,8 +45,8 @@ def main() -> None:
     monitor: threading.Thread | None = None
     started = time.monotonic()
     try:
-        if args.device == "cpu" and free_memory_bytes() < 5 * 1024**3:
-            raise RuntimeError("Model-only CPU benchmark requires at least 5 GiB free physical RAM")
+        if args.device == "cpu" and free_memory_bytes() < 8 * 1024**3:
+            raise RuntimeError("Model-only CPU benchmark requires at least 8 GiB free physical RAM")
         torch = importlib.import_module("torch")
         if args.device == "cuda:0" and (
             not torch.cuda.is_available()

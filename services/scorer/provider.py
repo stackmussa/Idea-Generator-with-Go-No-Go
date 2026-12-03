@@ -11,10 +11,16 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
-REVISION = "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
-Q8_TAG = "qwen2.5:1.5b-instruct-q8_0"
-Q8_OFFICIAL_DIGEST_PREFIX = "b19683a34698"
+MANIFEST = json.loads((ROOT / "config/model-qwen-base.json").read_text(encoding="utf-8"))
+MODEL: str = MANIFEST["model"]
+REVISION: str = MANIFEST["revision"]
+PARAMETERS: int = MANIFEST["parameters"]
+Q8_TAG: str = MANIFEST["ollama"]["tag"]
+Q8_DIGEST: str = MANIFEST["ollama"]["digest"]
+Q8_SIZE: int = MANIFEST["ollama"]["size_bytes"]
+Q8_ARCHITECTURE: str = MANIFEST["ollama"]["architecture"]
+Q8_QUANTIZATION: str = MANIFEST["ollama"]["quantization"]
+MODEL_CONTRACT = "scorer-model.v1"
 
 
 def free_memory_bytes() -> int:
@@ -96,8 +102,8 @@ class ModelSettings:
     @classmethod
     def from_env(cls) -> "ModelSettings":
         return cls(
-            name=os.getenv("MODEL_NAME", MODEL),
-            revision=os.getenv("MODEL_REVISION", REVISION),
+            name=os.getenv("MODEL_NAME") or MODEL,
+            revision=os.getenv("MODEL_REVISION") or REVISION,
             device=os.getenv("MODEL_DEVICE", "cpu"),
             dtype=os.getenv("MODEL_DTYPE", "bfloat16"),
             quantization=os.getenv("MODEL_QUANTIZATION", "none"),
@@ -120,6 +126,8 @@ class NativeQwen:
         self.lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(4)  # one running, at most three waiting
         self.metadata: dict[str, object] = {
+            "contract": MODEL_CONTRACT,
+            "provider": "bf16",
             "model": MODEL,
             "revision": REVISION,
             "dtype": "bfloat16",
@@ -127,14 +135,16 @@ class NativeQwen:
             "loaded": False,
             "fine_tuned": False,
             "device": settings.device,
+            "context": settings.context,
+            "max_new_tokens": settings.output,
         }
 
     def load(self) -> None:
         if self.model is not None:
             return
-        if self.settings.device == "cpu" and free_memory_bytes() < 5 * 1024**3:
+        if self.settings.device == "cpu" and free_memory_bytes() < 8 * 1024**3:
             raise ModelUnavailable(
-                "At least 5 GiB free physical RAM is required for model-only CPU loading"
+                "At least 8 GiB free physical RAM is required for model-only CPU loading"
             )
         torch = importlib.import_module("torch")
         transformers = importlib.import_module("transformers")
@@ -143,7 +153,7 @@ class NativeQwen:
                 including_emulation=False
             ):
                 raise ModelUnavailable("Selected GPU does not support native BF16")
-            if torch.cuda.mem_get_info()[0] < 4 * 1024**3:
+            if torch.cuda.mem_get_info()[0] < 8 * 1024**3:
                 raise ModelUnavailable("Insufficient GPU memory")
         device = torch.device(self.settings.device)
         # A real operation, not a CPU/GPU name heuristic. No dtype fallback.
@@ -181,6 +191,8 @@ class NativeQwen:
             raise ModelUnavailable("Loaded parameters are not original unquantized BF16")
         if getattr(model.config, "_commit_hash", None) != REVISION:
             raise ModelUnavailable("Loaded checkpoint revision could not be verified")
+        if sum(p.numel() for p in model.parameters()) != PARAMETERS:
+            raise ModelUnavailable("Loaded checkpoint parameter count does not match the manifest")
         self.model, self.tokenizer, self.torch = model, tokenizer, torch
         self.metadata.update(
             loaded=True,

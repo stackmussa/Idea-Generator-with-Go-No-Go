@@ -24,7 +24,7 @@ from services.scorer.provider import (
 from services.scorer.ollama import OllamaQwen, OllamaSettings
 from shared.api import configure_api, error_response
 from shared.contracts import Contract
-from shared.decision import BaseScoreRequest, ModelTask, ModelTaskResult
+from shared.decision import BaseScoreRequest, Candidate, ModelTask, ModelTaskResult, Objection
 from shared.scoring import DimensionScore, ScoredFact
 
 logger = logging.getLogger(__name__)
@@ -45,8 +45,17 @@ class Judgment(Contract):
     gate_facts: Annotated[list[ScoredFact], Field(max_length=2)] = Field(default_factory=list)
 
 
+class Generation(Contract):
+    candidate: Candidate | None
+    objection: Objection | None
+
+
 async def infer(
-    runtime: NativeQwen | OllamaQwen, request: Request, prompt: str, payload: dict[str, object]
+    runtime: NativeQwen | OllamaQwen,
+    request: Request,
+    prompt: str,
+    payload: dict[str, object],
+    schema: type[Contract],
 ) -> str:
     cancelled = threading.Event()
 
@@ -59,10 +68,14 @@ async def infer(
 
     watch = asyncio.create_task(disconnect())
     try:
-        return await asyncio.wait_for(
-            asyncio.to_thread(runtime.generate, prompt, payload, cancelled),
-            timeout=runtime.settings.deadline + 1,
-        )
+        if isinstance(runtime, OllamaQwen):
+            task = asyncio.to_thread(
+                runtime.generate, prompt, payload, cancelled,
+                output_schema=schema.model_json_schema(),
+            )
+        else:
+            task = asyncio.to_thread(runtime.generate, prompt, payload, cancelled)
+        return await asyncio.wait_for(task, timeout=runtime.settings.deadline + 1)
     finally:
         cancelled.set()
         watch.cancel()
@@ -120,11 +133,15 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None) -> FastAPI:
         if os.getenv("SCORER_MODE") == "ollama"
         else NativeQwen(ModelSettings.from_env())
     )
-    model_label = (
-        f"{MODEL}@{runtime.metadata['tag']}:q8_0"
-        if isinstance(runtime, OllamaQwen)
-        else f"{MODEL}@{REVISION}:bf16-base"
-    )
+    def model_label() -> str:
+        settings = runtime.settings
+        if isinstance(runtime, OllamaQwen):
+            return (
+                f"{MODEL}@{runtime.metadata['revision']}:"
+                f"ctx={settings.context},out={settings.output},temp={runtime.settings.temperature}"
+                f":{str(runtime.metadata['quantization']).lower()}"
+            )
+        return f"{MODEL}@{REVISION}:ctx={settings.context},out={settings.output}:bf16-base"
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -187,14 +204,16 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None) -> FastAPI:
             "profile": body.profile.model_dump(
                 exclude={"user_id", "updated_at", "profile_version"}
             ),
-            "evidence": [{"id": e.evidence_id, "quote": e.quote} for e in body.evidence],
+            "evidence": [
+                {"id": e.evidence_id, "quote": e.quote} for e in body.evidence if not e.synthetic
+            ],
             "rubric": rubrics[body.dimension],
             "abstention": rubrics["abstention"],
         }
         for attempt in range(2):
             try:
-                raw = await infer(runtime, request, system, payload)
-                return parse_score(raw, body, model_label)
+                raw = await infer(runtime, request, system, payload, Judgment)
+                return parse_score(raw, body, model_label())
             except ValueError as error:
                 reason = rejection_reason(error)
                 logger.warning("Rejected score output attempt %s: %s", attempt + 1, reason)
@@ -225,6 +244,7 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None) -> FastAPI:
             "All text fields are strings; no other keys."
         )
         allowed = {e.evidence_id for e in body.context.evidence if not e.synthetic}
+        correction = ""
         for attempt in range(2):
             try:
                 payload = body.model_dump(mode="json")
@@ -235,11 +255,12 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None) -> FastAPI:
                     ),
                     "features": body.context.features,
                     "evidence": [
-                        {"id": e.evidence_id, "quote": e.quote} for e in body.context.evidence
+                        {"id": e.evidence_id, "quote": e.quote}
+                        for e in body.context.evidence if not e.synthetic
                     ],
                 }
-                raw = await infer(runtime, request, prompt, payload)
-                result = ModelTaskResult.model_validate_json(raw)
+                raw = await infer(runtime, request, prompt + correction, payload, Generation)
+                result = Generation.model_validate_json(raw)
                 if body.task != "skeptic" and result.candidate is None:
                     raise ValueError("Candidate missing")
                 if body.task == "skeptic" and result.candidate is not None:
@@ -255,9 +276,17 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None) -> FastAPI:
                         raise ValueError(
                             "Candidate pain statement must be an exact evidence excerpt"
                         )
-                if result.objection and result.objection.evidence_id not in allowed:
-                    raise ValueError("Objection has fabricated evidence")
-                return result.model_copy(update={"model": model_label})
+                if result.objection:
+                    cited = next(
+                        (e for e in body.context.evidence
+                         if e.evidence_id == result.objection.evidence_id and not e.synthetic),
+                        None,
+                    )
+                    if cited is None or result.objection.quote not in cited.quote:
+                        raise ValueError("Objection does not quote supplied evidence")
+                return ModelTaskResult(
+                    candidate=result.candidate, objection=result.objection, model=model_label()
+                )
             except ValueError as error:
                 logger.warning(
                     "Rejected generation output attempt %s: %s",
@@ -266,6 +295,7 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None) -> FastAPI:
                 )
                 if attempt == 1:
                     break
+                correction = " Correct the rejected answer: " + rejection_reason(error) + "."
             except (ModelUnavailable, OSError, RuntimeError) as error:
                 logger.warning("Local generation unavailable: %s", error)
                 return error_response(

@@ -13,6 +13,7 @@ COPY services/ideation ./services/ideation
 COPY services/validation ./services/validation
 COPY services/scorer/provider.py ./services/scorer/provider.py
 COPY shared ./shared
+COPY config/model-qwen-base.json ./config/model-qwen-base.json
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000

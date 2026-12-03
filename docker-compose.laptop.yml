@@ -1,5 +1,5 @@
 # Apply last, after base + evidence (+ step5 when needed).
-# Development limits for an 8 GB Windows laptop. M10 weights run separately.
+# Optional bounded Windows development profile. M10 weights run separately.
 services:
   postgres:
     mem_limit: 256m

@@ -1,4 +1,4 @@
-"""Bounded local Ollama adapter for the exact Qwen2.5 1.5B Q8_0 tag."""
+"""Bounded local Ollama adapter for the artifact pinned in the model manifest."""
 
 import json
 import os
@@ -11,7 +11,12 @@ import httpx
 
 from services.scorer.provider import (
     MODEL,
-    Q8_OFFICIAL_DIGEST_PREFIX,
+    MODEL_CONTRACT,
+    PARAMETERS,
+    Q8_ARCHITECTURE,
+    Q8_DIGEST,
+    Q8_QUANTIZATION,
+    Q8_SIZE,
     Q8_TAG,
     ModelUnavailable,
     free_memory_bytes,
@@ -43,7 +48,9 @@ class OllamaSettings:
         ):
             raise ValueError("Ollama must use the local Windows host on port 11434")
         if self.tag != TAG:
-            raise ValueError("Only the exact Qwen2.5-1.5B-Instruct Q8_0 tag is allowed")
+            raise ValueError("Ollama tag must match the approved artifact manifest")
+        if os.getenv("MODEL_MAX_CONCURRENT_REQUESTS", "1") != "1":
+            raise ValueError("Only one model inference may run at a time")
         if not 256 <= self.context <= 2048 or not 64 <= self.output <= 256:
             raise ValueError("Ollama context/output exceed the local profile")
         if not 1 <= self.deadline <= 300 or not 0 <= self.temperature <= 0.3:
@@ -55,7 +62,7 @@ class OllamaSettings:
     def from_env(cls) -> "OllamaSettings":
         return cls(
             endpoint=os.getenv("OLLAMA_URL", "http://127.0.0.1:11434"),
-            tag=os.getenv("OLLAMA_MODEL_TAG", TAG),
+            tag=os.getenv("OLLAMA_MODEL_TAG") or TAG,
             context=int(os.getenv("MODEL_CONTEXT_LENGTH", "2048")),
             output=int(os.getenv("MODEL_MAX_NEW_TOKENS", "256")),
             deadline=float(os.getenv("MODEL_TIMEOUT_SECONDS", "220")),
@@ -83,14 +90,19 @@ class OllamaQwen:
         self.model: object | None = None
         self.last_metrics: dict[str, int] = {}
         self.metadata: dict[str, object] = {
+            "contract": MODEL_CONTRACT,
             "model": MODEL,
-            "tag": TAG,
+            "tag": settings.tag,
             "provider": "ollama",
             "dtype": "int8",
-            "quantization": "Q8_0",
+            "quantization": Q8_QUANTIZATION,
             "loaded": False,
             "fine_tuned": False,
             "context": settings.context,
+            "max_new_tokens": settings.output,
+            "temperature": settings.temperature,
+            "parameter_count": PARAMETERS,
+            "architecture": Q8_ARCHITECTURE,
         }
 
     def close(self) -> None:
@@ -116,49 +128,43 @@ class OllamaQwen:
             return False
         return isinstance(tags, list) and any(
             isinstance(entry, dict)
-            and entry.get("name") == TAG
-            and entry.get("digest") == self.metadata.get("digest")
+            and entry.get("name") == self.settings.tag
+            and entry.get("digest") == Q8_DIGEST
+            and entry.get("size") == Q8_SIZE
             for entry in tags
         )
 
     def load(self) -> None:
         if self.model is not None:
             return
-        shown = self._json("POST", "/api/show", json={"model": TAG})
+        shown = self._json("POST", "/api/show", json={"model": self.settings.tag})
         details = shown.get("details")
         if not isinstance(details, dict) or any(
             details.get(key) != expected
             for key, expected in (
                 ("format", "gguf"),
-                ("family", "qwen2"),
-                ("quantization_level", "Q8_0"),
+                ("family", Q8_ARCHITECTURE),
+                ("quantization_level", Q8_QUANTIZATION),
             )
         ):
-            raise ModelUnavailable("Installed Ollama model is not Qwen2.5 1.5B Q8_0")
-        if details.get("parameter_size") not in {"1.5B", "1.54B"}:
-            raise ModelUnavailable("Installed Ollama model has the wrong parameter count")
+            raise ModelUnavailable("Installed Ollama format, family or quantization does not match")
         info = shown.get("model_info")
-        if isinstance(info, dict):
-            count = info.get("general.parameter_count")
-            if count is not None and (
-                not isinstance(count, int) or not 1_500_000_000 <= count <= 1_600_000_000
-            ):
-                raise ModelUnavailable("Installed Ollama model has the wrong architecture size")
+        if (
+            not isinstance(info, dict)
+            or info.get("general.architecture") != Q8_ARCHITECTURE
+            or info.get("general.parameter_count") != PARAMETERS
+        ):
+            raise ModelUnavailable("Installed Ollama architecture or parameter count does not match")
         tags = self._json("GET", "/api/tags").get("models")
         match = next(
-            (entry for entry in tags if isinstance(entry, dict) and entry.get("name") == TAG),
+            (entry for entry in tags if isinstance(entry, dict) and entry.get("name") == self.settings.tag),
             None,
         ) if isinstance(tags, list) else None
         if match is None:
             raise ModelUnavailable("Exact Q8_0 tag is not installed locally")
         digest = match.get("digest")
         size = match.get("size")
-        if (
-            not isinstance(digest, str)
-            or not digest.startswith(Q8_OFFICIAL_DIGEST_PREFIX)
-            or not isinstance(size, int)
-            or not 1_400_000_000 <= size <= 1_900_000_000
-        ):
+        if digest != Q8_DIGEST or size != Q8_SIZE:
             raise ModelUnavailable("Ollama tag does not match the official Q8_0 artifact")
         # This adapter may run in a tiny container while Ollama owns the weights
         # on Windows. Container cgroup headroom is not Windows model headroom.
@@ -170,15 +176,20 @@ class OllamaQwen:
         self.model = object()
         try:
             raw = self.generate("Reply with one JSON object: {\"ready\": true}.", {})
-            if not isinstance(json.loads(raw), dict):
-                raise ModelUnavailable("Q8_0 warm-up did not produce JSON")
+            if json.loads(raw) != {"ready": True}:
+                raise ModelUnavailable("Q8_0 warm-up did not return the requested JSON")
         except (ModelUnavailable, ValueError):
             self.model = None
             raise
         self.metadata["loaded"] = True
 
     def generate(
-        self, system: str, payload: dict[str, object], cancelled: threading.Event | None = None
+        self,
+        system: str,
+        payload: dict[str, object],
+        cancelled: threading.Event | None = None,
+        *,
+        output_schema: dict[str, Any] | None = None,
     ) -> str:
         if self.model is None:
             raise ModelUnavailable("Q8_0 model has not passed the load probe")
@@ -192,19 +203,23 @@ class OllamaQwen:
                 if stop.is_set() or time.monotonic() >= deadline:
                     raise ModelUnavailable("Inference queue deadline exceeded")
                 acquired = self.lock.acquire(timeout=0.1)
-            if stop.is_set():
-                raise ModelUnavailable("Inference cancelled")
+            remaining = deadline - time.monotonic()
+            if stop.is_set() or remaining <= 0:
+                raise ModelUnavailable("Inference queue deadline exceeded or cancelled")
             value = self._json(
                 "POST",
                 "/api/chat",
+                timeout=httpx.Timeout(remaining, connect=3, write=3, pool=3),
                 json={
-                    "model": TAG,
+                    "model": self.settings.tag,
                     "messages": [
                         {"role": "system", "content": system},
                         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
                     ],
-                    "format": "json",
+                    "format": output_schema or "json",
                     "stream": False,
+                    "truncate": False,
+                    "shift": False,
                     "keep_alive": self.settings.keep_alive,
                     "options": {
                         "num_ctx": self.settings.context,
@@ -215,6 +230,11 @@ class OllamaQwen:
             )
             if stop.is_set() or time.monotonic() >= deadline:
                 raise ModelUnavailable("Inference deadline/cancellation reached")
+            prompt_count = value.get("prompt_eval_count")
+            if isinstance(prompt_count, int) and prompt_count + self.settings.output > self.settings.context:
+                raise ModelUnavailable("context_budget_exceeded: prompt and response do not fit")
+            if value.get("done_reason") == "length":
+                raise ValueError("Model hit the output budget before completing its response")
             message = value.get("message")
             content = message.get("content") if isinstance(message, dict) else None
             if not isinstance(content, str) or not content.strip():
