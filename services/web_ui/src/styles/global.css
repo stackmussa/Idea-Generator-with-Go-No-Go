@@ -48,57 +48,57 @@
 @layer tokens {
   :root,
   [data-theme="dark"] {
-    --canvas: #090f1a;
-    --surface: #111a28;
-    --surface-raised: #172334;
-    --inset: #0c1421;
-    --sidebar: #0d1522;
-    --text: #e9eef5;
-    --muted: #a1afc2;
-    --subtle: #8595ad;
-    --border: #29364a;
-    --accent: #78e2cc;
-    --accent-text: #082a24;
-    --accent-soft: #172f30;
-    --violet: #c0b4ff;
-    --violet-soft: #29233c;
+    --canvas: #151a1b;
+    --surface: #1d2324;
+    --surface-raised: #283031;
+    --inset: #171d1e;
+    --sidebar: #181e1f;
+    --text: #edf1ee;
+    --muted: #b4bfba;
+    --subtle: #9ba9a3;
+    --border: #384240;
+    --accent: #8ed9c9;
+    --accent-text: #12352e;
+    --accent-soft: #26403a;
+    --violet: #b4bfba;
+    --violet-soft: #283031;
     --danger: #ffadb9;
     --danger-bg: #39212c;
     --success: #91e0b3;
     --warning: #f0cb87;
-    --shadow: 0 16px 48px #00000024;
-    --focus: #90ecdd;
-    --hero-gradient: linear-gradient(110deg, #142633, #121b2d 65%, #1a1c35);
-    --chart: #78d8cd;
-    --chart-alt: #b3a0ec;
+    --shadow: 0 2px 10px #00000018;
+    --focus: #a4e6d8;
+    --hero-gradient: #202b2a;
+    --chart: #8ed9c9;
+    --chart-alt: #a6b4ae;
     --motion: 160ms;
     --radius: 16px;
     color-scheme: dark;
   }
   [data-theme="light"] {
-    --canvas: #f3f6fa;
+    --canvas: #f5f7f5;
     --surface: #ffffff;
-    --surface-raised: #eaf0f7;
-    --inset: #f5f8fb;
-    --sidebar: #fbfcfe;
-    --text: #162238;
-    --muted: #50627b;
-    --subtle: #5f718a;
-    --border: #d3deeb;
-    --accent: #145e56;
+    --surface-raised: #edf1ee;
+    --inset: #f8faf8;
+    --sidebar: #fbfcfb;
+    --text: #1b2925;
+    --muted: #50635b;
+    --subtle: #53665d;
+    --border: #d9e1dc;
+    --accent: #165d50;
     --accent-text: #ffffff;
-    --accent-soft: #e2f1ed;
-    --violet: #644898;
-    --violet-soft: #eee9fa;
+    --accent-soft: #e4f0eb;
+    --violet: #50635b;
+    --violet-soft: #edf1ee;
     --danger: #9d2340;
     --danger-bg: #fbe9ed;
     --success: #12673c;
     --warning: #81580b;
-    --shadow: 0 14px 44px #2038560a;
-    --focus: #237d73;
-    --hero-gradient: linear-gradient(110deg, #e1f1ef, #f1f5fc 65%, #eeeafb);
-    --chart: #24857c;
-    --chart-alt: #8063b7;
+    --shadow: 0 2px 12px #1b29250a;
+    --focus: #237a69;
+    --hero-gradient: #edf3ef;
+    --chart: #237a69;
+    --chart-alt: #9aaca3;
     color-scheme: light;
   }
 }
@@ -441,11 +441,11 @@
     line-height: 1.6;
   }
   .eyebrow {
-    text-transform: uppercase;
-    font-size: 0.76rem;
-    font-weight: 650;
-    letter-spacing: 0.13em;
-    color: var(--accent);
+    text-transform: none;
+    font-size: 0.8rem;
+    font-weight: 550;
+    letter-spacing: 0;
+    color: var(--muted);
     margin-bottom: 12px;
   }
   .button {
@@ -470,10 +470,9 @@
   .button.primary {
     background: var(--accent);
     color: var(--accent-text);
-    box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .button.primary:hover:not(:disabled) {
-    filter: brightness(1.08);
+    filter: brightness(1.05);
   }
   .button.secondary {
     background: var(--surface-raised);
@@ -481,8 +480,8 @@
     color: var(--text);
   }
   .button.secondary:hover:not(:disabled) {
-    border-color: var(--accent);
-    background: var(--accent-soft);
+    border-color: var(--subtle);
+    background: var(--surface-raised);
   }
   .button.ghost {
     background: transparent;
@@ -515,7 +514,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     min-width: 0;
-    box-shadow: var(--shadow);
+    box-shadow: 0 1px 3px #00000008;
   }
   .panel > h2,
   .panel > h3 {
@@ -892,14 +891,14 @@
     width: 38px;
     height: 42px;
     color: var(--accent);
-    background: var(--accent-soft);
-    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 11px;
   }
   .brand small {
     display: block;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
+    text-transform: none;
+    letter-spacing: 0;
     font-size: 0.6rem;
     line-height: 1.8;
     color: var(--muted);
@@ -909,7 +908,7 @@
   .workspace-avatar {
     background: var(--violet-soft);
     color: var(--violet);
-    border: 1px solid color-mix(in srgb, var(--violet) 20%, var(--border));
+    border: 1px solid var(--border);
     width: 31px;
     height: 31px;
     display: flex;
@@ -1018,9 +1017,9 @@
     margin: 20px 0;
   }
   .nav-section > p {
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
+    font-size: 0.72rem;
+    text-transform: none;
+    letter-spacing: 0;
     color: var(--subtle);
     margin: 0 12px 9px;
     font-weight: 600;
@@ -1177,9 +1176,8 @@
   }
   .shell-demo {
     padding: 12px 36px;
-    border-bottom: 1px solid
-      color-mix(in srgb, var(--violet) 22%, var(--border));
-    background: color-mix(in srgb, var(--violet-soft) 45%, var(--canvas));
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-raised);
     display: flex;
     justify-content: space-between;
     gap: 16px;
@@ -1263,11 +1261,7 @@
   .hero-map {
     position: relative;
     min-height: 240px;
-    background: radial-gradient(
-      ellipse at center,
-      color-mix(in srgb, var(--accent) 10%, transparent),
-      transparent 65%
-    );
+    background: transparent;
   }
   .map-center {
     display: flex;
@@ -1275,16 +1269,13 @@
     justify-content: center;
     width: 100px;
     height: 100px;
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-    border-radius: 50%;
+    border: 1px solid var(--border);
+    border-radius: 16px;
     color: var(--accent);
     position: absolute;
     left: calc(50% - 50px);
     top: calc(48% - 50px);
-    background: var(--inset);
-    box-shadow:
-      0 0 0 15px color-mix(in srgb, var(--accent) 4%, transparent),
-      0 0 0 35px color-mix(in srgb, var(--accent) 2%, transparent);
+    background: var(--surface);
   }
   .map-chip {
     position: absolute;
@@ -1297,7 +1288,7 @@
     font-size: 0.76rem;
     padding: 9px 12px;
     z-index: 2;
-    box-shadow: var(--shadow);
+    box-shadow: 0 1px 3px #00000008;
   }
   .map-chip svg {
     width: 16px;
@@ -1319,13 +1310,8 @@
     height: 1px;
     width: 43%;
     position: absolute;
-    background: linear-gradient(
-      90deg,
-      var(--border),
-      var(--accent),
-      var(--border)
-    );
-    opacity: 0.6;
+    background: var(--border);
+    opacity: 1;
     top: 45%;
     left: 16%;
     transform-origin: center;
@@ -1361,8 +1347,7 @@
     font-size: 0.88rem;
   }
   .metric > .row svg {
-    color: var(--accent);
-    opacity: 0.8;
+    color: var(--subtle);
   }
   .metric > strong {
     display: block;
@@ -1423,7 +1408,7 @@
     color: var(--subtle);
   }
   .next-step {
-    background: linear-gradient(140deg, var(--surface), var(--accent-soft));
+    background: var(--surface);
   }
   .next-step h3 {
     font-size: 1.15rem;
@@ -1604,11 +1589,7 @@
     display: block;
     width: 100%;
     border-radius: 3px 3px 0 0;
-    background: linear-gradient(
-      to top,
-      color-mix(in srgb, var(--chart) 55%, var(--surface)),
-      var(--chart)
-    );
+    background: var(--chart);
     min-width: 3px;
   }
   .trend-chart figcaption {
@@ -1698,8 +1679,8 @@
   .ranked-card .rank-label {
     display: block;
     font-size: 0.78rem;
-    text-transform: uppercase;
-    letter-spacing: 0.09em;
+    text-transform: none;
+    letter-spacing: 0;
     color: var(--subtle);
     margin-bottom: 18px;
   }
@@ -2212,13 +2193,13 @@
     height: 72px;
     border-radius: 5px;
     border: 1px solid var(--border);
-    background: linear-gradient(90deg, #dfe5ee 25%, #f4f7fb 25%);
+    background: linear-gradient(90deg, #d9e1dc 25%, #f5f7f5 25%);
   }
   .theme-swatch.dark {
-    background: linear-gradient(90deg, #0c1421 25%, #1a2638 25%);
+    background: linear-gradient(90deg, #181e1f 25%, #283031 25%);
   }
   .theme-swatch.system {
-    background: linear-gradient(90deg, #e6ebf1 50%, #162238 50%);
+    background: linear-gradient(90deg, #f5f7f5 50%, #181e1f 50%);
   }
   .setting-row {
     border-block: 1px solid var(--border);
@@ -2286,13 +2267,7 @@
     justify-content: space-between;
     gap: 55px;
     border-right: 1px solid var(--border);
-    background:
-      radial-gradient(
-        ellipse at 80% 40%,
-        color-mix(in srgb, var(--accent) 9%, transparent),
-        transparent 70%
-      ),
-      var(--inset);
+    background: var(--inset);
   }
   .auth-story h1 {
     font-size: clamp(2.5rem, 5vw, 4.4rem);
@@ -2422,15 +2397,11 @@
     position: relative;
     height: 410px;
     max-width: 520px;
-    background: radial-gradient(
-      ellipse at center,
-      color-mix(in srgb, var(--accent) 9%, transparent),
-      transparent 70%
-    );
+    background: transparent;
   }
   .orbit {
     position: absolute;
-    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+    border: 1px solid var(--border);
     border-radius: 50%;
     transform: rotate(-22deg);
   }
@@ -2446,7 +2417,7 @@
     left: 16%;
     top: 4%;
     transform: rotate(33deg);
-    border-color: color-mix(in srgb, var(--violet) 25%, var(--border));
+    border-color: var(--border);
   }
   .orbital-core {
     position: absolute;
@@ -2459,12 +2430,12 @@
     justify-content: center;
     flex-direction: column;
     gap: 15px;
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-    border-radius: 28px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
     background: var(--surface);
-    box-shadow: 0 15px 70px color-mix(in srgb, var(--accent) 5%, transparent);
+    box-shadow: var(--shadow);
     color: var(--accent);
-    transform: rotate(-3deg);
+    transform: none;
   }
   .orbital-core strong {
     color: var(--text);
@@ -2504,12 +2475,12 @@
   .node-a {
     left: -10px;
     top: 25px;
-    transform: rotate(-5deg);
+    transform: none;
   }
   .node-b {
     right: -14px;
     bottom: 30px;
-    transform: rotate(4deg);
+    transform: none;
   }
   .orbital-label {
     position: absolute;
@@ -2518,8 +2489,8 @@
     display: flex;
     gap: 22px;
     font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
+    text-transform: none;
+    letter-spacing: 0;
     color: var(--subtle);
   }
   .visual-caption {

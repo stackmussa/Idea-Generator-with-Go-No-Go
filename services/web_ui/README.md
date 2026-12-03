@@ -69,7 +69,7 @@ pnpm test:e2e
 Set `UI_LIVE_API=1` to include the real gateway browser test. Use a disposable
 local development stack: it registers a unique `ui-e2e-<uuid>@example.com`
 account, writes a profile and draft/text versions, then tests persistence and
-logout. It never runs generation, evidence search, a paid action or a real
+logout. It never runs generation, a paid action or a real
 verdict. Its after-test cleanup invokes the project's Python/SQLAlchemy to
 remove only that exact generated account and its records. Supply a local
 `TEST_DATABASE_URL` or the existing root `.env`; optional `UI_TEST_PYTHON`
@@ -88,7 +88,7 @@ avoid recording entered credentials. Tests use disposable credentials only.
 
 ## Design and implementation
 
-The "Evidence Intelligence Studio" uses navy surfaces, mint actions and violet
+The "Evidence Intelligence Studio" uses restrained charcoal surfaces and mint actions
 preview states, with deliberate light-mode equivalents. Token definitions,
 type scale, 4/8px spacing, radii, focus rings and reduced-motion rules live in
 `src/styles/global.css`. Charts include text alternatives, every outcome has

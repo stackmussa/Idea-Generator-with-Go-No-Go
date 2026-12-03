@@ -14,10 +14,10 @@ schemas/docs/services/tests. No required source file was missing. Official
 requirements outrank proposed plans. Revised Steps 5/6/7/8 now mean AI workflows,
 fine-tuning/safety/AgenticOps, deployment, and final verification respectively.
 
-Updated user decision (2026-12-01): **connect evidence search through the public
-gateway**, replacing the earlier deferral. Authenticated M1 POST /evidence/search
-reuses canonical M6 SearchRequest/SearchResponse. Browser access to internal M6
-remains prohibited. No AI workflow or verdict algorithm was added.
+Follow-up decision: authenticated M1 `POST /evidence/search` exposes the existing
+M6 search contract. The browser calls M1 only; it cannot call internal M6
+directly. Skills and interests use searchable suggestions and removable chips;
+registration requires 8–128 characters and a special character.
 
 ## Routes and verified boundaries
 
@@ -30,11 +30,11 @@ rendered. Pagination and source/date filters are described per row.
 
 | Screen / route | Current gateway API and response | State / verification | Owner and next step |
 |---|---|---|---|
-| Public `/`, auth `/auth/register`, `/auth/login` | POST `/auth/register` → UserResponse (201); POST `/auth/login` → SessionResponse | Connected; real browser registration/login; registration passwords 8–128 with a special character; compatible existing login | Mussa M1/M2; no reset/refresh APIs yet |
+| Public `/`, auth `/auth/register`, `/auth/login` | POST `/auth/register` → UserResponse (201); POST `/auth/login` → SessionResponse | Connected; registration password 8–128 with a special character; existing compatible logins | Mussa M1/M2; no reset/refresh APIs yet |
 | `/onboarding`, `/profile` | GET/PUT `/profile` → StudentProfileResponse; missing profile is 404 | Connected; creation, update, version and re-login persistence checked | Mussa M2; profile lists/enums/bounds follow canonical Pydantic |
 | `/app` | GET `/ideas?limit=100&offset=0`; GET `/health`, `/ready` | Connected for saved records/readiness; usage/cost not fabricated | Mussa M1/M2; readiness currently probes M2, not all AI services |
 | `/app/niches` | POST `/niches/analyze` with months 6/12/24 and optional source → NicheAnalysis | Connected; real M7, corpus counts, sparse-data limits and citation provenance | Mussa M7; Nisar M6 supports canonical cards/classifications |
-| `/app/evidence` | POST `/evidence/search` → canonical SearchResponse | Connected; authenticated source/niche/since/limit search and exact citation details | Mussa M1/UI, existing Nisar M6 reused unchanged |
+| `/app/evidence` | POST `/evidence/search` → canonical SearchResponse | Connected; authenticated search with source/niche/date/limit controls and exact citations | Mussa M1/UI, existing Nisar M6 reused |
 | `/app/discover` | Existing POST `/discover` + GET `/runs/{id}` return **Step 2 foundation mock**, not product ideas | Not integrated for generation; explicit synthetic ranking/preferences | Mussa UI, Nisar M3/M8/M9; real Step 5 agent orchestration |
 | `/app/validate` | POST `/ideas` source=own → IdeaResponse; POST `/ideas/{id}/versions` → IdeaVersionResponse | Connected for draft saving/versioning; AI validation unintegrated | Mussa M1/M2/M11 and Nisar M3/M9/M10; Step 5 scoring/gates |
 | `/app/verdicts/:id` | No real verdict endpoint | Not integrated; four labeled fixture outcomes, six dimensions, gates, confidence, evidence, stability | Mussa M11 (Step 5); no frontend verdict computation |
