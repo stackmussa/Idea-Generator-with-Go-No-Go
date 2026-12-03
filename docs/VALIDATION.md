@@ -7,8 +7,11 @@ lint, production build and 37 component and contract tests passed. Ruff, mypy
 and Compose configuration validation passed. Controlled provider tests verify
 artifact substitution rejection. The exact local Ollama 3B install was
 verified independently against registry metadata. The model-only cold JSON
-smoke passed once WSL was stopped. The warm benchmark was halted at the RAM
-headroom target, and the superseded 1.5B weights were removed. Three local
+smoke passed once WSL was stopped. A subsequent model-only run also passed three
+warm JSON probes. A focused real M10 scoring request was rejected on both
+attempts for invalid abstention fields. The schema now distinguishes supported
+scores from abstentions, with controlled tests passing and live recheck pending.
+The superseded 1.5B weights were removed. Three local
 browser regression tests passed, with two opt-in live cases skipped. Live model
 browser workflows and corpus semantics remain pending. See [Step 5](STEP5.md)
 for timings and limitations.

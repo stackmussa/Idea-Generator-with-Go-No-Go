@@ -53,7 +53,8 @@ def responses(
             if calls.count("/api/chat") == 1:
                 assert body["format"] == "json"
             else:
-                assert "score" in body["format"]["required"]
+                assert body["format"]["$defs"]["Abstention"]["properties"]["confidence"]["const"] == 0
+                assert body["format"]["$defs"]["SupportedJudgment"]["properties"]["evidence_ids"]["minItems"] == 1
             assert body["options"]["num_ctx"] == 2048
             content = '{"ready":true}' if calls.count("/api/chat") == 1 else json.dumps(judgment())
             return httpx.Response(200, json={"message": {"content": content}, "eval_count": 24, "eval_duration": 1_000_000_000})

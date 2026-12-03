@@ -37,13 +37,25 @@ the 3B model loaded using CPU only and returned the exact requested JSON at
 2,048 context. Elapsed was 11.72 s, including 8.84 s model load. Ollama
 recorded 25 input tokens and six output tokens in 0.98 s (about 6.15 tokens/s).
 Peak host pressure left 1.38 GiB available, so the benchmark stopped before
-three warm repetitions. These timings are for a small probe.
+three warm repetitions in that attempt. A later model-only retry started at
+4.66 GiB free and passed. Cold elapsed time was 10.28 s, with a 7.48 s load.
+Three identical warm JSON probes took 5.38, 3.13 and 3.25 s and generated
+5.68, 6.22 and 6.09 tokens/s respectively. Minimum available RAM was 1.84 GiB.
+These timings are for small probes.
 
 After that smoke test, the exact superseded 1.5B Ollama tag and the
 project-owned 1.5B BF16 snapshot (10 files, 3,098,973,447 bytes) were removed.
 The observed free-disk increase was 4,745,768,960 bytes (4.42 GiB). Observed
 disk deltas include concurrent disk activity and Ollama may share blobs.
 Only the verified 3B tag remained in the local inventory. It was unloaded.
+
+**Focused M10 scoring did not pass.** A real demand/pain request with three
+saved, attributed Git excerpts across two platforms took 110.66 s. Its two
+generated abstentions violated the confidence/evidence rules, so M10 returned
+502. Available RAM fell under the headroom target and further requests stopped.
+The structured score response now has separate supported-score and abstention
+branches. Controlled tests pass. The revised schema still needs real inference
+verification, including a non-null evidence-supported score.
 
 **Live application acceptance remains open.** Registration/profile against
 the 3B stack, relevant non-null scores, evidence-poor and clarification flows,
@@ -55,7 +67,8 @@ based on the separately observed memory drops and the headroom target.
 This estimate requires measurement with the full stack.
 
 Reports under ignored `output/step5/` are `qwen3b-installed.json`,
-`qwen3b-model.json`, `qwen3b-model-retry.json` and `qwen3b-cleanup.json`.
+`qwen3b-model.json`, `qwen3b-model-retry.json`, `qwen3b-model-warm.json`,
+`qwen3b-m10-scoring.json` and `qwen3b-cleanup.json`.
 See [setup](SETUP_GUIDE.md#step-5-qwen-3b-local-inference) for reproduction.
 
 ## Historical 1.5B record (December 2, 2026)
