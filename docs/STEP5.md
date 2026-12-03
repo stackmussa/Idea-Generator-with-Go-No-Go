@@ -24,17 +24,39 @@ Windows loopback. The upgraded i7-8665U reports 16 GB RAM, with 3.35 GiB free
 before Docker or model inference at baseline. Windows pagefile allocation was
 16 GiB. The model-only preflight measured 2.43 GiB free during local browser
 regression and blocked before weight loading. It requires 4.56 GiB before
-starting, using artifact size plus a 1.5 GiB headroom target. No 3B timing,
-source-diverse scoring or live workflow data was produced in that attempt.
-The old project weights remain pending the successful 3B smoke test.
+starting, using artifact size plus a 1.5 GiB headroom target.
 
 The shared WSL2 cap was changed to 3072 MB while Docker was stopped. Other WSL
 settings were preserved. The original file is backed up as
-`.wslconfig.bak-step5-qwen3b` in the Windows user profile. Active Docker memory
-and simultaneous Docker/model headroom still need to be measured. Local reports
-are in ignored `output/step5/qwen3b-installed.json` and
-`output/step5/qwen3b-model.json`. See
-[setup](SETUP_GUIDE.md#step-5-qwen-3b-local-inference) for reproduction.
+`.wslconfig.bak-step5-qwen3b` in the Windows user profile. Docker reported
+3,051,937,792 bytes (2.84 GiB) of usable VM memory. Starting Docker alone dropped
+available Windows memory to 1.04 GiB, so Docker and idle WSL were stopped.
+
+**Real cold JSON smoke passed** after reclaiming the idle VM. At 4.57 GiB free,
+the 3B model loaded using CPU only and returned the exact requested JSON at
+2,048 context. Elapsed was 11.72 s, including 8.84 s model load. Ollama
+recorded 25 input tokens and six output tokens in 0.98 s (about 6.15 tokens/s).
+Peak host pressure left 1.38 GiB available, so the benchmark stopped before
+three warm repetitions. These timings are for a small probe.
+
+After that smoke test, the exact superseded 1.5B Ollama tag and the
+project-owned 1.5B BF16 snapshot (10 files, 3,098,973,447 bytes) were removed.
+The observed free-disk increase was 4,745,768,960 bytes (4.42 GiB). Observed
+disk deltas include concurrent disk activity and Ollama may share blobs.
+Only the verified 3B tag remained in the local inventory. It was unloaded.
+
+**Live application acceptance remains open.** Registration/profile against
+the 3B stack, relevant non-null scores, evidence-poor and clarification flows,
+Discover, verdict/history/compare, what-if, and model-offline recovery have
+not run locally on the upgraded host. Local browser layout, accessibility,
+theme and error regressions passed (3 tests, 2 opt-in live cases skipped).
+An initial estimate is 7–8 GiB free before starting both Docker and Ollama,
+based on the separately observed memory drops and the headroom target.
+This estimate requires measurement with the full stack.
+
+Reports under ignored `output/step5/` are `qwen3b-installed.json`,
+`qwen3b-model.json`, `qwen3b-model-retry.json` and `qwen3b-cleanup.json`.
+See [setup](SETUP_GUIDE.md#step-5-qwen-3b-local-inference) for reproduction.
 
 ## Historical 1.5B record (December 2, 2026)
 

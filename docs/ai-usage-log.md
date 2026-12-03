@@ -506,7 +506,8 @@ Mussa directed the migration. Codex worked across the model and verdict/UI
 workstreams on an isolated branch based on PR #25 and merged the completed Step
 4 work from main. Codex updated runtime model identity checks and benchmarks,
 readiness and comparison contracts, browser regression coverage and setup
-documentation. The exact Ollama artifact was downloaded and verified locally.
-Live acceptance stopped at the Windows memory preflight. Old weights are
-pending a successful 3B smoke test. Neither contribution ownership nor personal
-review by Nisar is inferred from this implementation.
+documentation. The exact Ollama artifact was downloaded and passed a cold JSON
+smoke test. Codex removed the verified superseded project weights after the
+smoke test. Warm and live application acceptance are pending sufficient free
+Windows memory. Mussa and Nisar retain their workflow responsibilities and
+counterpart review is pending.
