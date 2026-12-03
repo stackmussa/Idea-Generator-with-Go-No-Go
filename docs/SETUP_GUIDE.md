@@ -1,7 +1,7 @@
 # Setup guide
 
-Current laptop resource profile (2026-12-02): use the low-memory commands below.
-They supersede the original uncapped startup instructions for this 8 GB machine.
+Current laptop: see the Step 5 Qwen 3B instructions below. The original 8 GB
+resource profile is preserved as the historical baseline.
 Use Windows PowerShell in C:\SCD_Project unless stated otherwise. Read ENVIRONMENT_AUDIT.md and VALIDATION.md for observed status.
 
 1. Start Docker Desktop: `docker desktop start`. Success: `docker info` shows a Server section.
@@ -49,24 +49,45 @@ For the basic accounts/evidence application:
 docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.laptop.yml --profile app --profile evidence up -d --wait gateway niche-analyst
 ```
 
-For the Step 5 service topology, install native Windows Ollama and pull the exact
-model before starting Compose:
+## Step 5 Qwen 3B local inference
+
+Use the existing native Windows Ollama installation. Pull the artifact pinned in
+`config/model-qwen-base.json` and benchmark it with Docker stopped first:
 
 ```powershell
-winget install --id Ollama.Ollama --exact --source winget
-ollama pull qwen2.5:1.5b-instruct-q8_0
-ollama show qwen2.5:1.5b-instruct-q8_0
+ollama pull qwen2.5:3b-instruct-q8_0
+ollama show qwen2.5:3b-instruct-q8_0
+.\.venv-model\Scripts\python.exe scripts/benchmark_ollama.py
 ```
 
 Keep Ollama bound to the Windows loopback address; Docker Desktop can reach it at
 `host.docker.internal:11434`. Set `STEP5_SCORER_URL=http://scorer:8000`,
 `STEP5_MODEL_PROVIDER=ollama`, and the private `WORKFLOW_SERVICE_TOKEN` in ignored
-`.env`, then:
+`.env`. Omit `OLLAMA_MODEL_TAG` to select the manifest default, or set it to the
+exact approved tag. For the upgraded host, start from a 3072 MB WSL2 cap once
+Windows has sufficient free RAM, preserving the other WSL settings. The cap
+applies to all WSL2 distributions. Measure actual headroom before inference.
+Then start the stack:
 
 ```powershell
 docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 build profile gateway orchestrator ideation validation-agents verdict-engine scorer
 docker compose --parallel 1 -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 up -d --wait gateway orchestrator ideation validation-agents verdict-engine scorer
 ```
+
+For live browser acceptance, save at least two relevant corpus-backed ideas in
+an ignored JSON file as an array with `title`, `text`, `revisedText` and `niche`
+on each object. In `services/web_ui`, set `UI_EVIDENCE_CASES` to the absolute
+file path and run:
+
+```powershell
+$env:UI_LIVE_QWEN = '1'
+pnpm test:e2e -g 'live Qwen'
+```
+
+For an isolated worktree, also set `UI_ENV_FILE` and `UI_TEST_PYTHON` to the
+original local environment file and Python executable. The test reports stages,
+scores, evidence IDs and timings under ignored `output/step5/qwen3b-browser/`.
+Review citation support against the actual excerpts before signing off.
 
 Build sequentially (`--parallel 1`). Do not start the ingestion job, Step 2 mock
 services or Minikube alongside this stack. The earlier Minikube 3072 MB command
@@ -79,7 +100,7 @@ Stop the local profile without deleting named volumes:
 
 ```powershell
 docker compose -f docker-compose.yml -f docker-compose.evidence.yml -f docker-compose.step5.yml -f docker-compose.laptop.yml --profile app --profile evidence --profile step5 stop
-ollama stop qwen2.5:1.5b-instruct-q8_0
+ollama stop qwen2.5:3b-instruct-q8_0
 docker desktop stop
 ```
 

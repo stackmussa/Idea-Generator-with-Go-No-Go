@@ -1,5 +1,10 @@
 # Step 4 interface, API inventory and Nisar handoff
 
+Step 5 model migration: authenticated M1 `GET /workflows/ready` relays the
+M3-verified `scorer-model.v1` response. The browser validates the provider,
+precision and revision shape and displays the model name from the response.
+Stored verdicts continue using their original model labels.
+
 **2026-12-02 update:** Step 5 producer/consumer code is now implemented locally.
 The historical table below describes Step 4. Current run/result/history/what-if
 and comparison endpoints, model-offline behavior and outstanding real-model

@@ -1,5 +1,5 @@
 # Architecture foundation
-Current status: Step 5 has local implementation and controlled-provider tests for M3/M8/M9/M10/M11, persistence and UI. Windows native Ollama serves the exact Qwen2.5 1.5B Q8_0 tag to a small M10 adapter container; the original BF16 adapter remains optional and its full inference remains unverified. Live workflow acceptance is in progress. See [Step 5](STEP5.md) for measured results and outstanding gates. The module table describes the complete target; later-phase capabilities are not all implemented.
+Current status: Step 5 connects M3/M8/M9/M10/M11, persistence and the browser. The Windows Ollama deployment targets Qwen2.5-3B-Instruct Q8_0 pinned in the shared manifest. M10 verifies the exact artifact and warm-up, M3 checks the configured provider and identity, and the gateway forwards the versioned readiness response. The optional BF16 path shares the same upstream checkpoint. See [Step 5](STEP5.md) for measured results and pending live acceptance.
 
 | Module | Responsibility and communication |
 |---|---|

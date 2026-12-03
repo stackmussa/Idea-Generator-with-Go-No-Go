@@ -1,5 +1,15 @@
 # Validation report - 2026-11-29
 
+## Qwen 3B migration checkpoint — 2026-12-04
+
+Local backend/retrieval suite: 209 passed, 9 service-dependent skips. Frontend
+lint, production build and 37 component and contract tests passed. Ruff, mypy
+and Compose configuration validation passed. Controlled provider tests verify
+artifact substitution rejection. The exact local Ollama 3B install was
+verified independently against registry metadata. Model-only inference was
+blocked on Windows memory preflight. Live model browser workflows and corpus
+semantics remain pending. See [Step 5](STEP5.md) for timings and limitations.
+
 | Check | Result | Evidence / limitation |
 |---|---|---|
 | Official PDFs | Passed | Complete 6-page description and 8-page guide extracted and read; preserved source originals |

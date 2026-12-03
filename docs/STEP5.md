@@ -1,6 +1,48 @@
 # Step 5 implementation and acceptance record
 
-Updated 2026-12-02. Status: **implementation under local review; real model and
+## Qwen2.5 3B migration
+
+The Step 5 local target is now `qwen2.5:3b-instruct-q8_0`, served by native
+Windows Ollama on loopback. See [the model manifest](../config/model-qwen-base.json)
+for the full registry manifest SHA-256, exact artifact size (3,285,485,678 bytes),
+and optional original BF16 revision `aa8e72537993ba99e69dfaafa59ed015b17504d1`.
+The official 3B checkpoint reports 3,085,938,688 parameters. New M10 results
+identify their verified artifact and inference settings. Historical evaluations
+retain their original model labels. M11 remains deterministic.
+
+The [Qwen Research License](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE)
+limits use to noncommercial research or evaluation. Redistribution requires a
+copy of the agreement, notices on modified files and the specified attribution.
+Commercial use requires a separate license. Weights are local. Instructor
+confirmation is pending for the research license and the nominal 3B model's
+actual 3.09B count against the assignment's 1B–3B open-model requirement.
+
+On December 4, 2026, native Ollama 0.40.19 downloaded the exact artifact and its
+local tag, complete digest, size, architecture, precision and parameter count
+matched the independent registry and upstream metadata. Ollama was listening on
+Windows loopback. The upgraded i7-8665U reports 16 GB RAM, with 3.35 GiB free
+before Docker or model inference at baseline. Windows pagefile allocation was
+16 GiB. The model-only preflight measured 2.43 GiB free during local browser
+regression and blocked before weight loading. It requires 4.56 GiB before
+starting, using artifact size plus a 1.5 GiB headroom target. No 3B timing,
+source-diverse scoring or live workflow data was produced in that attempt.
+The old project weights remain pending the successful 3B smoke test.
+
+The shared WSL2 cap was changed to 3072 MB while Docker was stopped. Other WSL
+settings were preserved. The original file is backed up as
+`.wslconfig.bak-step5-qwen3b` in the Windows user profile. Active Docker memory
+and simultaneous Docker/model headroom still need to be measured. Local reports
+are in ignored `output/step5/qwen3b-installed.json` and
+`output/step5/qwen3b-model.json`. See
+[setup](SETUP_GUIDE.md#step-5-qwen-3b-local-inference) for reproduction.
+
+## Historical 1.5B record (December 2, 2026)
+
+The remainder of this record describes the earlier 1.5B work, including its
+partial successes, failures and unverified acceptance gates. These are not
+measurements of the 3B migration.
+
+Updated 2026-12-02. Historical status: **implementation under local review; real model and
 live application acceptance NOT VERIFIED**. This record supersedes the Step 4
 capability inventory for Discover, Validate, verdict, what-if and scored history.
 The Step 4 dark/light design and explicit synthetic previews remain available.

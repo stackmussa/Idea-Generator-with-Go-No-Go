@@ -499,3 +499,14 @@ These are observed results, not a claim that Step 5 is complete. The pre-existin
 memory note remain separate from this work and must not be published without
 explicit authorization. Nisar has not been impersonated or credited with this
 Codex-authored follow-up.
+
+## Step 5 Qwen 3B migration — 2026-12-04
+
+Mussa directed the migration. Codex worked across the model and verdict/UI
+workstreams on an isolated branch based on PR #25 and merged the completed Step
+4 work from main. Codex updated runtime model identity checks and benchmarks,
+readiness and comparison contracts, browser regression coverage and setup
+documentation. The exact Ollama artifact was downloaded and verified locally.
+Live acceptance stopped at the Windows memory preflight. Old weights are
+pending a successful 3B smoke test. Neither contribution ownership nor personal
+review by Nisar is inferred from this implementation.

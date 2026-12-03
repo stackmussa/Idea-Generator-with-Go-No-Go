@@ -73,9 +73,7 @@ export function LiveWorkflow({ discover = false }: { discover?: boolean }) {
     try {
       const status = await call("/workflows/ready", readySchema);
       setModelDescription(
-        status.model.quantization === "Q8_0"
-          ? "Qwen2.5-1.5B Q8_0 is ready"
-          : "Original BF16 Qwen is ready",
+        `${status.model.model.split("/").at(-1)} ${status.model.provider === "ollama" ? status.model.quantization : "BF16"} is ready`,
       );
       setReady(true);
     } catch (failure) {
@@ -90,9 +88,7 @@ export function LiveWorkflow({ discover = false }: { discover?: boolean }) {
       .then((status) => {
         if (active) {
           setModelDescription(
-            status.model.quantization === "Q8_0"
-              ? "Qwen2.5-1.5B Q8_0 is ready"
-              : "Original BF16 Qwen is ready",
+            `${status.model.model.split("/").at(-1)} ${status.model.provider === "ollama" ? status.model.quantization : "BF16"} is ready`,
           );
           setReady(true);
         }

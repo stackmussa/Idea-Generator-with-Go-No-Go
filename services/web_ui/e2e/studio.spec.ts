@@ -1,9 +1,14 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import {
+  readySchema,
+  runSchema,
+  type ProductRun,
+} from "../src/services/product-contracts";
 
 let disposableEmail = "";
 test.afterEach(async ({ page }) => {
@@ -30,7 +35,8 @@ from services.profile.models import User, Profile, Idea, IdeaVersion
 from services.profile.config import Settings
 email = sys.argv[1]
 assert re.fullmatch(r'ui-e2e-[a-f0-9-]{36}@example.com', email)
-for line in Path('.env').read_text().splitlines() if Path('.env').exists() else []:
+env_path = Path(os.environ.get('UI_ENV_FILE', '.env'))
+for line in env_path.read_text().splitlines() if env_path.exists() else []:
     key, separator, value = line.partition('=')
     if separator and key in ('POSTGRES_PASSWORD', 'POSTGRES_USER', 'POSTGRES_DB'):
         os.environ.setdefault(key, value.strip().strip(chr(34)).strip(chr(39)))
@@ -485,4 +491,252 @@ test("live gateway registration, profile, draft versions, niches and logout", as
   await page.reload();
   await expect(page).toHaveURL(/auth\/login/);
   expect(forbiddenRequests).toEqual([]);
+});
+
+test("live Qwen Validate, history, comparison, what-if and Discover", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.UI_LIVE_QWEN !== "1",
+    "Requires the real Step 5 stack and verified Ollama artifact.",
+  );
+  test.setTimeout(3_600_000);
+  const casesFile = process.env.UI_EVIDENCE_CASES;
+  expect(
+    casesFile,
+    "Set UI_EVIDENCE_CASES to a JSON file of relevant local-corpus cases.",
+  ).toBeTruthy();
+  const cases: {
+    title: string;
+    text: string;
+    revisedText: string;
+    niche: string;
+  }[] = JSON.parse(await readFile(casesFile!, "utf8"));
+  expect(cases.length).toBeGreaterThanOrEqual(2);
+
+  const manifest = JSON.parse(
+    await readFile("../../config/model-qwen-base.json", "utf8"),
+  );
+  const report: Record<string, unknown> = {
+    startedAt: new Date().toISOString(),
+    cases: [],
+  };
+  const results: object[] = [];
+  report.cases = results;
+  const output = "../../output/step5/qwen3b-browser";
+  await mkdir(output, { recursive: true });
+  const email = `ui-e2e-${crypto.randomUUID()}@example.com`;
+  disposableEmail = email;
+  const password = `Ui-q8!${crypto.randomUUID()}`;
+  const main = page.locator("main");
+  const navigate = async (name: RegExp) =>
+    page.getByRole("link", { name }).first().click();
+  const waitForRun = async (
+    kind: string,
+    submit: () => Promise<void>,
+  ): Promise<ProductRun> => {
+    const started = Date.now();
+    const terminal = page.waitForResponse(
+      async (response) => {
+        if (
+          response.request().method() !== "GET" ||
+          !response.ok() ||
+          !/\/api\/runs\/[a-f0-9-]+$/.test(new URL(response.url()).pathname)
+        )
+          return false;
+        const body = runSchema.safeParse(await response.json());
+        return (
+          body.success &&
+          body.data.kind === kind &&
+          ["completed", "failed", "cancelled"].includes(body.data.status)
+        );
+      },
+      { timeout: 650000 },
+    );
+    await submit();
+    const run = runSchema.parse(await (await terminal).json());
+    results.push({
+      kind,
+      status: run.status,
+      runId: run.run_id,
+      seconds: (Date.now() - started) / 1000,
+      error: run.error,
+      stages: run.events.map((event) => event.stage),
+      evaluations: run.results.map((evaluation) => ({
+        id: evaluation.idea_id,
+        version: evaluation.version,
+        verdict: evaluation.decision.verdict,
+        scores: evaluation.decision.scores.map((score) => ({
+          dimension: score.dimension,
+          score: score.score,
+          model: score.model,
+          evidenceIds: score.evidence_ids,
+          reason: score.reason,
+        })),
+        evidence: evaluation.snapshot.evidence.items,
+      })),
+    });
+    expect(
+      run.status,
+      `Real ${kind} run ${run.run_id} ended with ${run.error}`,
+    ).toBe("completed");
+    await expect(
+      page.getByRole("heading", { name: /completed/i }),
+    ).toBeVisible();
+    for (const evaluation of run.results) {
+      const allowed = new Set(
+        evaluation.snapshot.evidence.items
+          .filter((item) => !item.synthetic)
+          .map((item) => item.evidence_id),
+      );
+      expect(evaluation.decision.scores).toHaveLength(6);
+      for (const score of evaluation.decision.scores) {
+        expect(score.mock).toBe(false);
+        if (score.score !== null) {
+          expect(score.model).toContain(manifest.ollama.digest);
+          expect(score.evidence_ids.length).toBeGreaterThan(0);
+          expect(score.evidence_ids.every((id) => allowed.has(id))).toBe(true);
+        }
+      }
+    }
+    return run;
+  };
+  async function fillValidation(title: string, input: string) {
+    await navigate(/Validate an idea/);
+    await page.getByLabel("Idea title").fill(title);
+    await page
+      .getByLabel("Problem, first users and proposed scope")
+      .fill(input);
+  }
+  try {
+    await page.goto("/auth/register");
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page
+      .getByRole("button", { name: "Create account", exact: true })
+      .click();
+    await expect(page).toHaveURL(/auth\/login/);
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/onboarding/);
+    const skills = page.getByRole("combobox", { name: "Skills" });
+    for (const skill of ["Python", "React", "SQL", "Git", "Research"]) {
+      await skills.fill(skill);
+      await skills.press("Enter");
+    }
+    const interests = page.getByRole("combobox", { name: "Interests" });
+    await interests.fill("Education");
+    await interests.press("Enter");
+    await page.getByRole("button", { name: "Save & open workspace" }).click();
+    await expect(page).toHaveURL(/\/app$/);
+
+    const approval = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/workflows/ready" &&
+        response.ok(),
+    );
+    await navigate(/Validate an idea/);
+    const ready = readySchema.parse(await (await approval).json());
+    expect(ready.model.provider).toBe("ollama");
+    expect(ready.model.revision).toBe(`ollama:${manifest.ollama.digest}`);
+    report.model = ready.model;
+
+    const evaluated = [];
+    for (const fixture of cases) {
+      await fillValidation(fixture.title, fixture.text);
+      const run = await waitForRun("validate", () =>
+        page.getByRole("button", { name: "Request verdict" }).click(),
+      );
+      const evaluation = run.results[0];
+      expect(evaluation).toBeDefined();
+      const evidence = evaluation.snapshot.evidence.items.filter(
+        (item) => !item.synthetic,
+      );
+      expect(
+        new Set(evidence.map((item) => item.card_id)).size,
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        new Set(evidence.map((item) => item.source)).size,
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        evaluation.decision.scores.some((score) => score.score !== null),
+      ).toBe(true);
+      const links = main.locator("blockquote").getByRole("link");
+      expect(await links.count()).toBeGreaterThan(0);
+      await expect(links.first()).toHaveAttribute("href", /^https?:\/\//);
+      evaluated.push(evaluation);
+      await page.screenshot({
+        path: `${output}/validate-${evaluated.length}.png`,
+      });
+    }
+    await page
+      .getByLabel("Apply a concrete scope change")
+      .fill(cases.at(-1)!.revisedText);
+    const revised = await waitForRun("whatif", () =>
+      page
+        .getByRole("button", { name: "Re-evaluate as a new version" })
+        .click(),
+    );
+    expect(revised.results[0].idea_id).toBe(evaluated.at(-1)!.idea_id);
+    expect(revised.results[0].version).toBe(evaluated.at(-1)!.version + 1);
+    await navigate(/Ideas & history/);
+    await expect(
+      main.getByText(new RegExp(`v${evaluated.at(-1)!.version} ·`)).first(),
+    ).toBeVisible();
+    await navigate(/Compare ideas/);
+    await page
+      .getByLabel("First saved idea")
+      .selectOption(evaluated[0].idea_id);
+    await page
+      .getByLabel("Second saved idea")
+      .selectOption(evaluated[1].idea_id);
+    await page.getByRole("button", { name: "Compare evaluations" }).click();
+    await expect(
+      main.getByText(/same verdict configuration|Configurations differ/),
+    ).toBeVisible();
+    await fillValidation("Unscoped idea", "A small tool.");
+    await page.getByRole("button", { name: "Request verdict" }).click();
+    await expect(
+      page.getByRole("button", { name: "Continue with clarification" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Cancel run" }).click();
+    await expect(
+      page.getByRole("heading", { name: /cancelled/i }),
+    ).toBeVisible();
+    await fillValidation("Unusual campus equipment", "A small tool.");
+    await page.getByRole("button", { name: "Request verdict" }).click();
+    await expect(
+      page.getByRole("button", { name: "Continue with clarification" }),
+    ).toBeVisible();
+    await main
+      .locator("textarea")
+      .fill(
+        "University botany researchers need to annotate an offline inventory of " +
+          "eighteenth century greenhouse thermometers without integrating any external services.",
+      );
+    const poor = await waitForRun("validate", () =>
+      page.getByRole("button", { name: "Continue with clarification" }).click(),
+    );
+    expect(
+      poor.events.some((event) => event.stage === "awaiting_clarification"),
+    ).toBe(true);
+    expect(poor.results[0].decision.verdict).toBe("INSUFFICIENT_EVIDENCE");
+    await expect(
+      main.getByText("INSUFFICIENT EVIDENCE", { exact: true }),
+    ).toBeVisible();
+    for (const niche of [cases[0].niche, ""]) {
+      await navigate(/Discover ideas/);
+      await page.getByLabel("Explore a niche").fill(niche);
+      await waitForRun("discover", () =>
+        page.getByRole("button", { name: "Discover ideas" }).click(),
+      );
+    }
+    report.status = "PASS";
+  } finally {
+    await writeFile(
+      `${output}/results.json`,
+      JSON.stringify({ status: "FAIL", ...report }, null, 2),
+    );
+  }
 });

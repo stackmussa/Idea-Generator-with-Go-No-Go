@@ -148,27 +148,43 @@ export const runSchema = z
 export const acceptedSchema = z
   .object({ run_id: z.uuid(), status: z.literal("queued") })
   .strict();
+// M3 verifies the exact artifact against the server's manifest before issuing
+// this response. The browser validates the version and provider/revision shape.
+const modelReadiness = z.object({
+  contract: z.literal("scorer-model.v1"),
+  status: z.literal("ready"),
+  loaded: z.literal(true),
+  fine_tuned: z.literal(false),
+  model: z.string().regex(/^Qwen\/[A-Za-z0-9._-]+$/),
+  parameter_count: z.number().int().positive(),
+  context: z.number().int().positive(),
+  max_new_tokens: z.number().int().positive(),
+});
 export const readySchema = z
   .object({
     status: z.literal("ready"),
     mode: z.literal("step5"),
     model: z.union([
-      z.object({
-        loaded: z.literal(true),
+      modelReadiness.extend({
+        provider: z.literal("bf16"),
         dtype: z.literal("bfloat16"),
         quantization: z.literal("none"),
-        model: z.literal("Qwen/Qwen2.5-1.5B-Instruct"),
-        revision: z.literal("989aa7980e4cf806f80c7fef2b1adb7bc71aa306"),
-      }).passthrough(),
-      z.object({
-        loaded: z.literal(true),
-        provider: z.literal("ollama"),
-        tag: z.literal("qwen2.5:1.5b-instruct-q8_0"),
-        dtype: z.literal("int8"),
-        quantization: z.literal("Q8_0"),
-        model: z.literal("Qwen/Qwen2.5-1.5B-Instruct"),
-        digest: z.string().regex(/^b19683a34698[a-f0-9]{52}$/),
-      }).passthrough(),
+        revision: z.string().regex(/^[a-f0-9]{40}$/),
+      }),
+      modelReadiness
+        .extend({
+          provider: z.literal("ollama"),
+          tag: z.string().regex(/^[a-z0-9._/-]+:[a-z0-9._-]+$/),
+          dtype: z.literal("int8"),
+          quantization: z.literal("Q8_0"),
+          digest: z.string().regex(/^[a-f0-9]{64}$/),
+          revision: z.string(),
+          size_bytes: z.number().int().positive(),
+          architecture: z.literal("qwen2"),
+        })
+        .refine(
+          (artifact) => artifact.revision === `ollama:${artifact.digest}`,
+        ),
     ]),
   })
   .strict();

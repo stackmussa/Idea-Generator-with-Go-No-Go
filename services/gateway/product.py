@@ -92,8 +92,17 @@ async def readiness(request: Request) -> Response:
     client: httpx.AsyncClient = request.app.state.orchestrator_client
     try:
         response = await client.get("/ready")
-        if response.status_code == 200 and response.json().get("mode") == "step5":
-            return JSONResponse(response.json())
+        if response.status_code == 200:
+            status = response.json()
+            if (
+                isinstance(status, dict)
+                and status.get("mode") == "step5"
+                and status.get("status") == "ready"
+                and isinstance(model := status.get("model"), dict)
+                and model.get("contract") == "scorer-model.v1"
+                and model.get("loaded") is True
+            ):
+                return JSONResponse(status)
     except (httpx.HTTPError, ValueError):
         pass
     return error_response(
@@ -208,8 +217,12 @@ async def compare(request: Request, first: UUID, second: UUID) -> Response:
             {
                 "first": results[0].model_dump(mode="json"),
                 "second": results[1].model_dump(mode="json"),
-                "compatible_configuration": results[0].decision.versions["configuration_sha256"]
-                == results[1].decision.versions["configuration_sha256"],
+                "compatible_configuration": (
+                    results[0].decision.versions["configuration_sha256"]
+                    == results[1].decision.versions["configuration_sha256"]
+                    and {(s.dimension, s.model, s.rubric_version) for s in results[0].snapshot.scores}
+                    == {(s.dimension, s.model, s.rubric_version) for s in results[1].snapshot.scores}
+                ),
             }
         )
     except (httpx.HTTPError, ValueError):

@@ -1,7 +1,7 @@
 # Idea Generator with Go / No-Go
 CS4032 Software Construction and Development. Team: Mussa Raza and Nisar Ahmad.
 
-Status: Step 3 is merged. Step 4 is in [PR #24](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/pull/24); Step 5 is in its dependent PR #25 and [issue #23](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/issues/23). Step 5 has deterministic M11 verdicts, agents, durable evaluations and UI integration. Local inference now uses the exact Qwen2.5 1.5B Q8_0 Ollama tag on Windows; the original BF16 checkpoint and adapter remain available for later baseline work. A real Q8 probe and service readiness passed under the 1536 MB WSL cap. **Full live workflow acceptance and counterpart reviews are still pending.** See [current evidence and commands](docs/STEP5.md). Critic, AgenticOps, fine-tuning and deployment remain later work.
+Status: Steps 1–4 are merged. Step 5 is tracked in [PR #25](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/pull/25) and [Issue #23](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/issues/23). It includes deterministic M11 verdicts, agents, durable evaluations and UI integration. Local inference targets the exact Qwen2.5 3B Instruct Q8_0 Ollama artifact pinned in the model manifest. Full live workflow acceptance and counterpart review are pending. See [current evidence, license and commands](docs/STEP5.md).
 
 Current stack: Python 3.12/FastAPI/Pydantic, React/TypeScript/Vite, Postgres, Redis, Qdrant, Docker and GitHub Actions. Fine-tuned 1B–3B serving, application Kubernetes deployment and full Jenkins promotion remain later milestones.
 

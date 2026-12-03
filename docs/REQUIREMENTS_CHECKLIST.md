@@ -114,7 +114,7 @@ Application APIs remain pending. A healthy smoke server is not these capabilitie
 
 ## Fine-tuning and evaluation (D p.4; G p.4)
 
-- [ ] Open 1B-3B base model with LoRA/QLoRA; cloud/free GPU training per guide (Colab/Kaggle examples); PEFT with TRL or Unsloth as options.
+- [ ] Open 1B-3B base model with LoRA/QLoRA; cloud/free GPU training per guide (Colab/Kaggle examples); PEFT with TRL or Unsloth as options. Instructor confirmation is pending for the nominal 3B Qwen checkpoint's 3.09B count and research license. See [Step 5](STEP5.md).
 - [ ] 300+ idea/evidence/dimension examples across six dimensions/all levels; draft hosted labels; manually check/correct >=60, mark checked examples and use for evaluation.
 - [ ] Split by idea, not row; no train/test idea overlap; no training on verdict-tuning set. Example 80/20 is illustrative.
 - [ ] JSONL messages with system rubric, idea/evidence input and assistant JSON score/confidence/real evidence_ids/reason.

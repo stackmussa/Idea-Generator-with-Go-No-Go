@@ -2,7 +2,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { LiveWorkflow, RunPage } from "../features/LiveWorkflow";
-import { decisionSchema, runSchema } from "../services/product-contracts";
+import {
+  decisionSchema,
+  readySchema,
+  runSchema,
+} from "../services/product-contracts";
 
 const state = vi.hoisted(() => ({
   call: vi.fn(),
@@ -37,13 +41,24 @@ describe("Step 5 live integration boundaries", () => {
         status: "ready",
         mode: "step5",
         model: {
+          contract: "scorer-model.v1",
+          status: "ready",
           loaded: true,
+          fine_tuned: false,
           provider: "ollama",
-          tag: "qwen2.5:1.5b-instruct-q8_0",
+          tag: "qwen2.5:3b-instruct-q8_0",
           dtype: "int8",
           quantization: "Q8_0",
-          model: "Qwen/Qwen2.5-1.5B-Instruct",
-          digest: "b19683a34698365318287452c1711a7dd94253eba73c1f834e09a09c2b8d9415",
+          model: "Qwen/Qwen2.5-3B-Instruct",
+          digest:
+            "cd6aa8b25d7af6e11b3d06e0b5f318ab1cd6c9da19813f4bf21a33e1e278ce9a",
+          revision:
+            "ollama:cd6aa8b25d7af6e11b3d06e0b5f318ab1cd6c9da19813f4bf21a33e1e278ce9a",
+          parameter_count: 3085938688,
+          size_bytes: 3285485678,
+          architecture: "qwen2",
+          context: 2048,
+          max_new_tokens: 256,
         },
       })
       .mockResolvedValueOnce({ run_id: id, status: "queued" });
@@ -55,7 +70,7 @@ describe("Step 5 live integration boundaries", () => {
         </Routes>
       </MemoryRouter>,
     );
-    await screen.findByText(/Qwen2.5-1.5B Q8_0 is ready/);
+    await screen.findByText(/Qwen2.5-3B-Instruct Q8_0 is ready/);
     fireEvent.change(screen.getByLabelText("Idea title"), {
       target: { value: "Offline planner" },
     });
@@ -79,27 +94,40 @@ describe("Step 5 live integration boundaries", () => {
       },
     });
     expect(options.idempotencyKey).toMatch(/^[a-f0-9-]{36}$/);
+    const { value } = state.call.mock.results[0];
+    const ready = await value;
+    expect(readySchema.safeParse(ready).success).toBe(true);
+    expect(
+      readySchema.safeParse({
+        ...ready,
+        model: { ...ready.model, provider: "mock" },
+      }).success,
+    ).toBe(false);
+    expect(
+      readySchema.safeParse({
+        ...ready,
+        model: { ...ready.model, revision: "ollama:" + "0".repeat(64) },
+      }).success,
+    ).toBe(false);
   });
   it("shows saved clarification events without inventing agent progress", async () => {
-    state.call
-      .mockReset()
-      .mockResolvedValue({
-        run_id: id,
-        status: "awaiting_clarification",
-        kind: "validate",
-        events: [
-          {
-            sequence: 1,
-            stage: "awaiting_clarification",
-            message: "More scope detail is needed",
-            at: "2026-12-02T00:00:00Z",
-          },
-        ],
-        results: [],
-        discarded: [],
-        question: "Who is the first user?",
-        error: null,
-      });
+    state.call.mockReset().mockResolvedValue({
+      run_id: id,
+      status: "awaiting_clarification",
+      kind: "validate",
+      events: [
+        {
+          sequence: 1,
+          stage: "awaiting_clarification",
+          message: "More scope detail is needed",
+          at: "2026-12-02T00:00:00Z",
+        },
+      ],
+      results: [],
+      discarded: [],
+      question: "Who is the first user?",
+      error: null,
+    });
     render(
       <MemoryRouter initialEntries={[`/app/runs/${id}`]}>
         <Routes>
