@@ -1,6 +1,7 @@
 """Bounded local Ollama adapter for the artifact pinned in the model manifest."""
 
 import json
+import logging
 import os
 import threading
 import time
@@ -23,6 +24,7 @@ from services.scorer.provider import (
 )
 
 TAG = Q8_TAG
+logger = logging.getLogger("uvicorn.error.scorer")
 
 
 @dataclass(frozen=True)
@@ -195,7 +197,8 @@ class OllamaQwen:
             raise ModelUnavailable("Q8_0 model has not passed the load probe")
         if not self.slots.acquire(blocking=False):
             raise ModelUnavailable("Model queue is full")
-        deadline = time.monotonic() + self.settings.deadline
+        queued_at = time.monotonic()
+        deadline = queued_at + self.settings.deadline
         stop = cancelled or threading.Event()
         acquired = False
         try:
@@ -203,7 +206,8 @@ class OllamaQwen:
                 if stop.is_set() or time.monotonic() >= deadline:
                     raise ModelUnavailable("Inference queue deadline exceeded")
                 acquired = self.lock.acquire(timeout=0.1)
-            remaining = deadline - time.monotonic()
+            started_at = time.monotonic()
+            remaining = deadline - started_at
             if stop.is_set() or remaining <= 0:
                 raise ModelUnavailable("Inference queue deadline exceeded or cancelled")
             value = self._json(
@@ -214,7 +218,10 @@ class OllamaQwen:
                     "model": self.settings.tag,
                     "messages": [
                         {"role": "system", "content": system},
-                        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+                        {
+                            "role": "user",
+                            "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                        },
                     ],
                     "format": output_schema or "json",
                     "stream": False,
@@ -230,6 +237,21 @@ class OllamaQwen:
             )
             if stop.is_set() or time.monotonic() >= deadline:
                 raise ModelUnavailable("Inference deadline/cancellation reached")
+            metrics = {
+                key: val
+                for key in (
+                    "load_duration", "total_duration", "prompt_eval_count",
+                    "prompt_eval_duration", "eval_count", "eval_duration",
+                )
+                if isinstance((val := value.get(key)), int)
+            }
+            self.last_metrics = metrics
+            logger.info(
+                "Ollama inference queue_ms=%d duration_ms=%d metrics=%s",
+                round((started_at - queued_at) * 1000),
+                round((time.monotonic() - started_at) * 1000),
+                metrics,
+            )
             prompt_count = value.get("prompt_eval_count")
             if isinstance(prompt_count, int) and prompt_count + self.settings.output > self.settings.context:
                 raise ModelUnavailable("context_budget_exceeded: prompt and response do not fit")
@@ -239,14 +261,6 @@ class OllamaQwen:
             content = message.get("content") if isinstance(message, dict) else None
             if not isinstance(content, str) or not content.strip():
                 raise ModelUnavailable("Ollama returned no model content")
-            self.last_metrics = {
-                key: val
-                for key in (
-                    "load_duration", "total_duration", "prompt_eval_count",
-                    "prompt_eval_duration", "eval_count", "eval_duration",
-                )
-                if isinstance((val := value.get(key)), int)
-            }
             return content
         finally:
             if acquired:

@@ -19,7 +19,8 @@ services:
     mem_limit: 96m
     cpus: 0.5
   profile:
-    mem_limit: 160m
+    # The live M2 process reaches about 149 MiB; leave working headroom.
+    mem_limit: 192m
     cpus: 1
   profile-migrate:
     mem_limit: 128m
@@ -45,3 +46,5 @@ services:
   scorer:
     mem_limit: 96m
     cpus: 0.5
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-1m}
