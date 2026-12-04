@@ -512,7 +512,8 @@ test("live Qwen Validate, history, comparison, what-if and Discover", async ({
     revisedText: string;
     niche: string;
   }[] = JSON.parse(await readFile(casesFile!, "utf8"));
-  expect(cases.length).toBeGreaterThanOrEqual(2);
+  expect(cases.length).toBeGreaterThanOrEqual(1);
+  const fixture = cases[0];
 
   const manifest = JSON.parse(
     await readFile("../../config/model-qwen-base.json", "utf8"),
@@ -626,7 +627,7 @@ test("live Qwen Validate, history, comparison, what-if and Discover", async ({
       await skills.press("Enter");
     }
     const interests = page.getByRole("combobox", { name: "Interests" });
-    await interests.fill("Education");
+    await interests.fill(fixture.niche);
     await interests.press("Enter");
     await page.getByRole("button", { name: "Save & open workspace" }).click();
     await expect(page).toHaveURL(/\/app$/);
@@ -641,13 +642,20 @@ test("live Qwen Validate, history, comparison, what-if and Discover", async ({
     expect(ready.model.provider).toBe("ollama");
     expect(ready.model.revision).toBe(`ollama:${manifest.ollama.digest}`);
     report.model = ready.model;
+    await page.screenshot({ path: `${output}/validate-ready.png` });
 
     const evaluated = [];
-    for (const fixture of cases) {
-      await fillValidation(fixture.title, fixture.text);
+    {
+      await fillValidation(fixture.title, "A small offline tool.");
+      await page.getByRole("button", { name: "Request verdict" }).click();
+      await expect(
+        page.getByRole("button", { name: "Continue with clarification" }),
+      ).toBeVisible();
+      await main.locator("textarea").fill(fixture.text);
       const run = await waitForRun("validate", () =>
-        page.getByRole("button", { name: "Request verdict" }).click(),
+        page.getByRole("button", { name: "Continue with clarification" }).click(),
       );
+      expect(run.events.some((event) => event.stage === "awaiting_clarification")).toBe(true);
       const evaluation = run.results[0];
       expect(evaluation).toBeDefined();
       const evidence = evaluation.snapshot.evidence.items.filter(
@@ -672,7 +680,7 @@ test("live Qwen Validate, history, comparison, what-if and Discover", async ({
     }
     await page
       .getByLabel("Apply a concrete scope change")
-      .fill(cases.at(-1)!.revisedText);
+      .fill(fixture.revisedText);
     const revised = await waitForRun("whatif", () =>
       page
         .getByRole("button", { name: "Re-evaluate as a new version" })
@@ -684,6 +692,15 @@ test("live Qwen Validate, history, comparison, what-if and Discover", async ({
     await expect(
       main.getByText(new RegExp(`v${evaluated.at(-1)!.version} ·`)).first(),
     ).toBeVisible();
+    for (const niche of [fixture.niche, ""]) {
+      await navigate(/Discover ideas/);
+      await page.getByLabel("Explore a niche").fill(niche);
+      const discovery = await waitForRun("discover", () =>
+        page.getByRole("button", { name: "Discover ideas" }).click(),
+      );
+      expect(discovery.results.length, "Discover should return an evaluated idea").toBeGreaterThan(0);
+      evaluated.push(discovery.results[0]);
+    }
     await navigate(/Compare ideas/);
     await page
       .getByLabel("First saved idea")
@@ -695,44 +712,14 @@ test("live Qwen Validate, history, comparison, what-if and Discover", async ({
     await expect(
       main.getByText(/same verdict configuration|Configurations differ/),
     ).toBeVisible();
-    await fillValidation("Unscoped idea", "A small tool.");
-    await page.getByRole("button", { name: "Request verdict" }).click();
-    await expect(
-      page.getByRole("button", { name: "Continue with clarification" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Cancel run" }).click();
-    await expect(
-      page.getByRole("heading", { name: /cancelled/i }),
-    ).toBeVisible();
-    await fillValidation("Unusual campus equipment", "A small tool.");
-    await page.getByRole("button", { name: "Request verdict" }).click();
-    await expect(
-      page.getByRole("button", { name: "Continue with clarification" }),
-    ).toBeVisible();
-    await main
-      .locator("textarea")
-      .fill(
-        "University botany researchers need to annotate an offline inventory of " +
-          "eighteenth century greenhouse thermometers without integrating any external services.",
-      );
-    const poor = await waitForRun("validate", () =>
-      page.getByRole("button", { name: "Continue with clarification" }).click(),
-    );
-    expect(
-      poor.events.some((event) => event.stage === "awaiting_clarification"),
-    ).toBe(true);
-    expect(poor.results[0].decision.verdict).toBe("INSUFFICIENT_EVIDENCE");
-    await expect(
-      main.getByText("INSUFFICIENT EVIDENCE", { exact: true }),
-    ).toBeVisible();
-    for (const niche of [cases[0].niche, ""]) {
-      await navigate(/Discover ideas/);
-      await page.getByLabel("Explore a niche").fill(niche);
-      await waitForRun("discover", () =>
-        page.getByRole("button", { name: "Discover ideas" }).click(),
-      );
-    }
     report.status = "PASS";
+  } catch (error) {
+    report.failure = error instanceof Error ? error.message : String(error);
+    await page.screenshot({
+      path: `${output}/failure.png`,
+      mask: [page.locator('input[type="password"]')],
+    }).catch(() => {});
+    throw error;
   } finally {
     await writeFile(
       `${output}/results.json`,

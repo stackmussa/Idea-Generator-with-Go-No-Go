@@ -84,6 +84,11 @@ TAXONOMY: dict[NicheID, tuple[str, tuple[str, ...]]] = {
     ),
     "unclassified": ("Unclassified", ()),
 }
+TERM_PATTERNS = {
+    key: [(term, re.compile(r"(?<!\w)" + re.escape(term) + r"s?(?!\w)")) for term in terms]
+    for key, (_, terms) in TAXONOMY.items()
+    if terms
+}
 NEEDS = {
     "performance": r"\b(too slow|slow performance|performance problem|latency problem)\b",
     "cost": r"\b(too expensive|cannot afford|high cost|costly)\b",
@@ -100,13 +105,10 @@ def classify(card: IdeaCard) -> list[NicheID]:
     ).casefold()
     scores = [
         (
-            sum(
-                bool(re.search(r"(?<!\w)" + re.escape(term) + r"s?(?!\w)", text)) for term in terms
-            ),
+            sum(term in text and pattern.search(text) is not None for term, pattern in terms),
             key,
         )
-        for key, (_, terms) in TAXONOMY.items()
-        if terms
+        for key, terms in TERM_PATTERNS.items()
     ]
     ordered = sorted(
         ((score, key) for score, key in scores if score), key=lambda pair: (-pair[0], pair[1])
@@ -226,8 +228,12 @@ def analyze(cards: list[IdeaCard], request: NicheRequest, revision: str) -> Nich
         and (not request.source or c.source == request.source)
     ]
     groups: dict[NicheID, list[IdeaCard]] = {}
+    classified_count = 0
     for card in live:
-        for niche in classify(card):
+        niches = classify(card)
+        if niches != ["unclassified"]:
+            classified_count += 1
+        for niche in niches:
             groups.setdefault(niche, []).append(card)
     result = [
         NicheGroup(
@@ -258,7 +264,7 @@ def analyze(cards: list[IdeaCard], request: NicheRequest, revision: str) -> Nich
         as_of=as_of,
         months=request.months,
         total_cards=len(live),
-        classified_cards=sum(classify(c) != ["unclassified"] for c in live),
+        classified_cards=classified_count,
         excluded_synthetic=sum(c.synthetic for c in cards),
         excluded_future=sum(not c.synthetic and c.published_at > as_of for c in cards),
         sources=dict(Counter(c.source for c in live)),

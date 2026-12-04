@@ -2,9 +2,18 @@
 
 The delivery statuses below are the original 2026-11-29 audit snapshot, not a
 current completion report. Current implementation and verification are recorded
-in [STEP5.md](STEP5.md). The user's later model decision requires original BF16
-weights and forbids quantization/QLoRA, including optional approaches described
-in older planning material.
+in [STEP5.md](STEP5.md). The current Step 5 laptop profile uses the verified
+Qwen2.5 3B Instruct Q8_0 artifact through native Windows Ollama. Instructor
+confirmation of the 3.09B count and research license is pending. Step 6 model
+training and evaluation have their own acceptance requirements.
+
+## Current Step 5 acceptance
+
+- [x] Exact local model identity, real M8 agent sequence, and repeated supported competition judgment verified.
+- [x] Real browser Validate reached all six dimensions and persisted an insufficient-evidence verdict.
+- [x] Model-offline failure returns no fabricated evaluation. Deterministic verdict regression checks pass.
+- [ ] Stable evidence-supported browser Validate with clarification, both Discover modes, scored history/comparison, and a real what-if version on the final revision.
+- [ ] Hosted CI on the final integration, genuine counterpart review, applicable instructor confirmation, and merge.
 
 Audited 2026-11-29 (Asia/Karachi). Project: Idea Generator with Go / No-Go, CS4032.
 
