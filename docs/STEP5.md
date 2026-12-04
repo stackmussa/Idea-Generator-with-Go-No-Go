@@ -71,6 +71,275 @@ Reports under ignored `output/step5/` are `qwen3b-installed.json`,
 `qwen3b-m10-scoring.json` and `qwen3b-cleanup.json`.
 See [setup](SETUP_GUIDE.md#step-5-qwen-3b-local-inference) for reproduction.
 
+## December 4 live acceptance follow-up
+
+The running Qwen 3B and 12-container stack initially left 0.73 GiB of Windows
+RAM available. Sampled resident usage was 3,266 MiB for the Ollama runner and
+3,061 MiB for WSL. The containers used about 0.67 GiB combined. WSL's configured
+budget stayed at 3072 MB, four CPUs and 1 GiB swap. Windows pagefile usage was
+564 MiB, with a 755 MiB peak at the resource check. Chrome, Antigravity IDE and
+ChatGPT had the largest desktop app working sets. Unloading the idle project
+model and reclaiming clean WSL cache raised available host RAM without stopping
+the database or other services. Immediately before the scorer probe it was
+4.84 GiB. The model kept its verified Q8_0 weights, 2048-token context,
+256-token output cap and one active inference.
+
+Both original attempts hit the same validator message, `Abstention has no
+confidence, score or evidence`, then returned HTTP 502. That validator rejects
+null scores paired with nonzero confidence or nonempty citations, quotes or
+gate facts. The archived HTTP response does not identify the individual fields.
+After the schema
+split, the same source-diverse Git excerpts produced valid demand/pain,
+competition, differentiation, feasibility and risk abstentions over HTTP 200.
+They took 80.08 s cold and 52.38–57.77 s warm. The observed first four decode
+rates were 4.67–5.06 tokens/s. No valid non-null score or quoted supporting
+claim came from those five completed requests. In particular, the competition
+response missed the named desktop Git alternative in the evidence. Learning
+stopped after 39.56 s when available host RAM dipped to 1.42 GiB. This was a
+sequential M10 probe, which does not establish M9 or full browser latency.
+
+The follow-up uses a concise rationale, compact input JSON and explicit guidance
+on tentative competition scores when the supplied text names a direct alternative.
+Exact citation and quote checks still apply. The laptop overlay reduces idle
+residency to one minute. The adapter records queue wait, request duration and
+Ollama token timings in the scorer log without prompt text. Sixty targeted
+backend and deterministic verdict tests passed, with Ruff and mypy passing.
+Local diagnostic artifacts are under `output/step5/`.
+
+After M10 restarted and passed its real warm-up, the updated competition prompt
+still overlooked the named alternative and abstained (64.08 s, 74 generated
+tokens at 5.19 tokens/s). Learning returned a valid abstention on retry
+(50.81 s, 71 generated tokens at 5.27 tokens/s). Both logged 0 ms queue wait
+because this was a sequential probe. All six dimensions therefore returned
+well-formed abstentions across the two attempts. Model recovery passed its
+ready probe. Windows pagefile use reached 1,075 MiB during the later sampling.
+
+A real one-candidate M8 run reached the Ideator. Its first generated JSON was
+rejected because the candidate was null. The memory guard stopped the run during
+the retry at 1.48 GiB free, after 143.30 s. No generated candidate reached Gap
+Analyst or Skeptic. The follow-up uses separate schemas to require a candidate
+from Ideator and Gap Analyst and permit a null objection from Skeptic. Model
+citations and verbatim evidence checks remain mandatory.
+
+The task-specific schema retry reached Ideator twice, but both answers hit the
+256-token output limit. M10 returned 502 and M8 returned 503 after 173.53 s.
+The minimum free RAM was 1.54 GiB. The two attempts decoded at 5.27 and 4.47
+tokens/s, with no measured queue wait. The generation prompt now requests compact
+one-line JSON and short fields to address the observed truncation. Thirty-three
+focused scorer tests, lint and mypy passed after this prompt adjustment.
+
+The compact-prompt M8 run returned HTTP 200 in 275.66 s with 2.19 GiB minimum
+available Windows RAM. Ideator's first 158-token answer fit the output cap but
+failed exact quotation validation. Its retry passed, as did Gap Analyst and
+Skeptic. One candidate survived one debate round, with a problem excerpt copied
+verbatim from Stack Exchange, three supplied evidence IDs, and no objection.
+Its differentiation described the student's skills, which does not establish a
+competitive advantage. This targeted single-candidate check verifies the agent
+chain, with quality calibration and both full Discover flows still open.
+
+Two repeated competition requests used a different idea with direct dictation
+alternatives and speech recognition evidence from three documents across Hacker
+News and GitHub. Both were valid abstentions with the same rationale, which
+claimed there were no relevant alternatives despite the supplied sources. The
+calls took 56.73 s and 13.56 s, with 2.85 GiB minimum free RAM and about
+5.5 generated tokens/s. The shorter repeat reused prompt context. These are
+repeatable quality failures, and the supported-score/citation path remains
+unverified for that earlier prompt. Full reports include all supplied excerpts.
+
+The evidence-first prompt then elicited a numerical judgment but failed
+rationale-reference or output-budget validation. Short model-facing references
+such as `E1` removed the need to repeat long source IDs in the output. The
+adapter requires the references in the rationale, restores canonical IDs,
+and still checks exact quotations against the supplied excerpts. Repeating the
+same dictation competition request returned HTTP 200 and a real score of 3.0
+with confidence 0.70 in both calls. Both cited the matching Hacker News
+alternative. The three supplied documents span Hacker News and GitHub, while
+the accepted rationale used one of them. The calls took 60.05 s and 19.39 s,
+with 2.12 GiB minimum available RAM and no fake or partial score stored.
+
+The real Chromium run verified registration, sign-in, profile save and M1's
+reported model identity, then initiated Validate. It began with 2.07 GiB free
+with Qwen loaded. The guard stopped M10 and unloaded Qwen at 1.44 GiB. The run
+reached retrieval and scoring, then reported `model_or_dependency_unavailable`
+after 12.48 s with zero evaluations. The browser command took 22.75 s and
+reported one failure. Screenshots of model readiness and the failed state and
+the JSON trace are in `output/step5/qwen3b-browser/`. The separate real
+offline-model API test passed ownership, persisted failure events and absence
+of fabricated evaluation results. This browser run did not reach verdict,
+history, comparison, what-if, clarification or either Discover path.
+
+The second browser attempt started with 5.66 GiB available and stayed above the
+guard (1.97 GiB minimum). Three real scoring calls returned 200. The fourth
+returned 503 when its shared queue/inference budget expired. Earlier completed
+requests waited 0, 74.32 and 121.08 s in queue. M9 and M3 returned a genuine
+dependency failure. The browser run lasted 234.36 s. Shared idea, profile,
+features and evidence now precede dimension-specific inputs so sequential
+scores can reuse the common Ollama prompt context. The scorer still allows one
+active request and retains the same deadline and evidence validation. M9 now
+cancels outstanding agent requests when an assessment fails so abandoned work
+does not keep occupying M10's bounded queue.
+
+On the next browser attempt, all six real M10 scores and the M9 assessment
+returned HTTP 200. M3 passed the six abstentions to the deterministic M11 path
+and persisted `INSUFFICIENT_EVIDENCE` in M2. The Validate flow took 178.88 s and
+the whole browser test took 186.14 s. Available RAM bottomed at 1.67 GiB.
+Ollama handled the first scoring call in 65.21 s and the five warm calls in
+19.58–24.83 s each, with prompt evaluation falling from 50.23 s to 6.18–9.10 s.
+The longest measured queue wait was 111.51 s and decoding ran at about
+5.5–5.7 tokens/s. Playwright failed the acceptance assertion requiring a non-null
+score, so this confirms a complete abstention path and persistence only.
+
+The browser retry with the non-null dictation case passed readiness and real
+retrieval but failed during six-dimension scoring at 235.67 s. The full test
+took 250.12 s, with 1.72 GiB minimum available RAM. M10 rejected a hard-gate
+claim that could not be matched to an exact excerpt and rationales that did not
+name their evidence references. Retries then ran into the queue deadline. No
+verdict was persisted on that run. The evidence and latency issues therefore
+remain even when Windows has enough memory for a focused supported score.
+
+The non-model gateway browser check reached draft history and comparison but
+failed because M7 returned HTTP 503 at its 15-second analysis deadline. M6
+returned all eight pages. The M7 change reuses compiled taxonomy patterns and
+counts classified cards during grouping. On the saved 1,546-card corpus, a
+classification plus analysis pass fell from 14.797 s to 0.781 s with the same
+per-card labels, group memberships, trend labels and gap IDs. Those timings are
+local compute timings. After rebuilding M7, the real gateway browser check
+passed in 13.7 s, including niches, evidence, draft history and draft comparison.
+
+The final local regression suite passed 216 backend/retrieval tests (nine
+optional-service skips), 37 frontend tests, three synthetic browser regressions,
+and the real gateway browser and offline-model API tests. Ruff, mypy, frontend
+lint/type/build and Compose configuration checks passed. The genuine live Qwen
+browser check above failed. PR #25 still requires Nisar's counterpart review.
+The four hosted checks are green on the existing PR commit `d299b52`; the
+follow-up changes are local and have not been run in hosted CI.
+
+Nisar's remaining acceptance work is to make the six-dimension scoring path
+reliably finish under the real queue budget while retaining citation checks,
+then verify niche and general Discover end to end. Mussa's remaining browser
+checks include a persisted non-null evaluation, clarification, verdict and
+evidence details, scored history, comparison and what-if versions. Both
+members still need to review and run CI on the final patch. Instructor review
+of the 3.09B checkpoint and its license remains pending independently.
+
+## Lightweight acceptance follow-up (December 4, 2026)
+
+The previous browser failures exposed competing request deadlines and duplicated
+citation fields. M9 still runs four logical agents covering six dimensions, with
+one request dispatched to M10 at a time. The Ollama profile admits one active
+workflow and generates one Discover candidate for the full debate and scoring
+path. M3 includes clarification in the retrieval query as well as the scored
+idea. The local scorer selects canonical stored excerpts via short references.
+Optional risk or duplicate gate facts still require a verbatim supporting quote
+that contains the named blocker or product. M11 remains deterministic.
+
+The browser acceptance now combines clarification and Validate, makes one
+scored what-if version, and reuses the two Discover runs for comparison.
+Earlier real insufficient-evidence, recovery and M8 standalone results remain
+recorded above. The guarded browser run started from 5.63 GiB with Docker up
+and Qwen unloaded. It reached clarification, retrieval and scoring, then the
+guard stopped M10 at 1.45 GiB available. No evaluation was saved. The local
+regression pass reported 216 passed and nine skips for backend/retrieval, 37
+frontend tests passed, and successful lint, type and build checks.
+
+The first gateway-only run returned HTTP 200 from all six scorer calls and M9,
+with zero queue wait inside M10. A transient public status 503 interrupted the
+probe. The targeted replay persisted all six numeric scores and an M11 `GO`
+(97.0, confidence 1.0, stable), and recomputing from the stored snapshot gave
+the same decision. This is **not accepted scoring quality**. Qwen used full
+confidence for several single-document claims and cited an unrelated source
+for competition. The final scorer requires a verbatim supporting quote, rejects
+single-document full confidence, and checks that top demand levels use repeated
+evidence. Its focused suite passed 39 tests. The corrected scorer still needs
+an accepted supported run. The live retest completed all six M10 calls with no
+internal queue wait, and M2 stored `INSUFFICIENT_EVIDENCE` after six abstentions.
+Some abstention explanations still overstated what the documents show. The
+public terminal status read intermittently returned 503 even though the durable
+run completed. PostgreSQL was used to confirm that stored outcome. The retained
+diagnostic describes a disposable test evaluation, not a recommendation.
+
+Niche Discover followed the complete real gateway path in 364.08 s. Ideator
+needed one retry for exact wording. Gap Analyst and Skeptic completed, M9
+returned all six dimensions, and M11 saved one version with
+`INSUFFICIENT_EVIDENCE` after six abstentions. The gateway returned its terminal
+state. This verifies niche Discover delivery without establishing non-null
+scoring quality.
+
+The first general Discover run failed after two Ideator paraphrases did not
+match a supplied quote. The follow-up lets local Ideator and Gap Analyst
+select a bounded stored excerpt instead of transcribing it, validates that
+the selected source was cited, and retains the exact-text check. The local
+Skeptic and verdict logic are unchanged. Forty focused scorer tests passed.
+General Discover then completed through the gateway in 332.36 s. The three
+generation agents ran without an output retry and saved one version with
+`INSUFFICIENT_EVIDENCE` after six abstentions. The history endpoint returned
+the saved evaluation. Reusing it for one real what-if produced version 2 of
+the same idea in 158.95 s and retained `INSUFFICIENT_EVIDENCE`. PostgreSQL
+confirmed the terminal version after the public status read returned 503.
+The general and what-if session stayed above 2.18 GiB of available RAM. Live
+comparison between two owned evaluated ideas and the complete browser session
+remain pending, along with supported scoring quality.
+
+Mussa's UI and niche changes are in PR #27 (`8ba3225`), based on integration
+PR #25. All four checks passed on PR #27. The scoring and orchestration
+changes are prepared in the local `feature/step5-scoring-reliability` worktree for Nisar's inspection and
+publication. That branch is uncommitted. The integration PR still requires
+genuine review and instructor checkpoint confirmation remains pending.
+
+## Local acceptance after resource and reliability fixes (December 4, 2026)
+
+After Mussa closed unused applications, Windows had 5.66 GiB available with
+Docker running and Qwen unloaded. The 3072 MB WSL2 cap, four processors and
+1 GB swap were retained because the stack needed the measured headroom. M2's
+laptop container limit rose from 160 to 192 MB after a 149 MB working-set
+reading; the other service limits and all named volumes remained intact.
+During the final Chromium/model journey, spot readings stayed at or above
+1.88 GiB available. After `ollama stop` the host had 3.88 GiB available. WSL
+reported 1,640 MB available and 10 MB swap used. All twelve required
+containers were running; eleven had Docker `healthy` status and Qdrant's
+`/readyz` returned 200. No OOM kill was observed.
+
+The earlier persistence timeout came from repeated character-level comparison
+of long source documents in shared Pydantic validation. Profiling a saved
+numeric verdict showed 13.48 s inside that check; matching word sequences
+reduced local snapshot validation to 0.047 s and a container verdict replay
+from 9.33 s to 0.30 s. M2, M3, M9, M11 and M1 were rebuilt with the corrected
+shared validator. The workflow's 480 s M9 deadline remains below its 600 s
+overall deadline. M3 now searches with the idea title plus at most three
+distinct scope terms, avoiding a repeated long query that previously ranked
+only one platform in the top twelve results. M9 preserves ranked documents
+for scoring. M10 keeps one active Q8_0 inference, validates selected canonical
+sources and exact quotes, maps valid local `E1` references to canonical IDs,
+and caps confidence based on source count. An unsupported high demand level
+after both model attempts yields an explicit abstention, never an invented
+score. M11 decision rules were not changed.
+
+The final single-worker Playwright session passed (`test-results/.last-run.json`)
+using the exact pinned Qwen2.5-3B-Instruct Q8_0 tag and digest. Its ignored
+machine-readable report is `output/step5/qwen3b-browser/results.json`.
+
+| Real browser action | Time | Stored result |
+| --- | ---: | --- |
+| Validate after clarification | 265.106 s | Version 1; five numeric dimensions, demand abstained; 12 canonical documents from Hacker News and Stack Exchange; `INSUFFICIENT_EVIDENCE` |
+| What-if scope change | 252.613 s | Same idea, version 2; five numeric dimensions; GitHub, Hacker News and Stack Exchange evidence; `INSUFFICIENT_EVIDENCE` |
+| Niche Discover | 449.422 s | One new evaluated idea; six numeric dimensions; two platforms; `INSUFFICIENT_EVIDENCE` |
+
+The browser displayed the persisted verdict/evidence, read history, and
+compared the Validate and Discover ideas. Gateway logs for this session show
+609 public run-status GETs and zero 503/connection-timeout entries. No GO
+result was forced: the model's unsupported claims abstained or received a
+low supported score, and M11 applied its configured gates. Earlier failed
+runs and their causes remain in the ignored local reports and this record;
+they are not counted as acceptance passes.
+
+The final focused Step 5 regression passed (56 tests) and Ruff passed on
+December 4. Nisar's scoring and orchestration work was committed by Nisar as
+`84d1055` and published in PR #28, based on the existing PR #25 integration
+branch. Mussa was requested for counterpart review. PR #28 hosted CI is still
+running; no review or merge is claimed. PRs #25 and #27 remain open. Instructor
+confirmation of the checkpoint's 3.09B actual parameter count and research
+license remains pending. Step 6 has not begun.
+
 ## Historical 1.5B record (December 2, 2026)
 
 The remainder of this record describes the earlier 1.5B work, including its
@@ -211,6 +480,13 @@ probe, not full Qwen inference or a claim of native BF16 CPU instructions.
 Full model execution and live AI E2E remain **NOT VERIFIED**: after the capped
 application stack started, the benchmark declined at about 0.94 GiB free RAM,
 below the unchanged 5 GiB model-only CPU guard. No guard/dtype was weakened.
+On a 2026-12-02 follow-up, the user reaffirmed that only the original BF16
+model is acceptable. Windows had about 0.65 GiB free RAM; the running Docker
+containers used about 0.62 GiB combined within a 2 GB WSL ceiling. Container
+limits are maximums, not reserved RAM. Even releasing the entire Docker VM
+would leave well under the 5 GiB model-only safety threshold. Lowering the
+global WSL ceiling further would also constrain the healthy database/API stack
+and Ubuntu, so no additional cap change or application shutdown was made.
 Optional locks are resolved and the CPU runtime imports successfully, but are
 not yet validated by full-model inference.
 Selected package versions: Torch 2.14.1, Transformers 5.25.0, Accelerate 1.16.0,

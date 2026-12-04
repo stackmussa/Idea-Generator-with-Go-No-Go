@@ -511,3 +511,47 @@ smoke test. Codex removed the verified superseded project weights after the
 smoke test. Warm and live application acceptance are pending sufficient free
 Windows memory. Mussa and Nisar retain their workflow responsibilities and
 counterpart review is pending.
+
+## Step 5 live acceptance follow-up — 2026-12-04
+
+Mussa requested both workstreams' live acceptance. Codex measured the Windows,
+Docker and WSL memory budgets, ran the verified Qwen 3B artifact through the
+real M10 container and started real Playwright acceptance. Codex unloaded the
+idle model before retries, reclaimed clean WSL cache and stopped M10 when
+Windows ran below the measured headroom target. No unrelated user apps were
+stopped. Codex tightened the scoring prompt and idle residency and added
+latency logging, task-specific generation schemas and failure screenshots.
+Codex also removed redundant M7 classification work after a gateway test found
+its analysis timed out. It moved shared input ahead of dimension-specific
+scoring instructions to increase prompt reuse and added cancellation of M9
+requests after an assessment fails. It added short model-facing citation IDs
+and regression checks for unknown IDs, missing rationale references and
+invented quotations. The public API still returns canonical evidence IDs.
+The M11 verdict code was unchanged.
+The acceptance record distinguishes live observations from controlled regression
+results. Counterpart review and instructor sign-off remain human work.
+
+## Step 5 lightweight acceptance — 2026-12-04
+
+Mussa asked Codex to continue the unpublished Step 5 follow-up, preserve both
+workstreams, and limit additional live testing. Codex prepared the M3/M9 model
+dispatch and clarification fixes and the M10 structured source selection for
+Nisar's inspection. The browser acceptance reuses discoveries for comparison
+and answers clarification in the first Validate run. The verdict logic and
+public contracts are unchanged. Observed results are recorded in `STEP5.md`.
+
+## Step 5 final local browser acceptance — 2026-12-04
+
+Mussa asked Codex to continue after closing unused applications. Codex measured
+Docker, WSL and Windows memory, profiled the slow canonical-source comparison,
+and changed it from character to word-sequence matching. Codex fixed M3's
+overlong retrieval query, M10's unsupported high-demand and inexact-quotation
+handling, and local citation-reference resolution. It rebuilt only affected
+services, ran focused regression tests and a real Qwen 3B Chromium session.
+The final session passed Validate, what-if, niche Discover, history and
+comparison; the verdict remained `INSUFFICIENT_EVIDENCE` where appropriate.
+The exact observed stages, timings and remaining human gates are in `STEP5.md`.
+Codex-assisted Nisar changes were committed as `84d1055` with Nisar's configured
+GitHub identity and published in PR #28 after Nisar authentication was available.
+Mussa was requested for counterpart review. No review approval or merge is
+claimed; hosted CI and instructor checkpoint/license confirmation remain open.
