@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useWorkspace } from "../app/Workspace";
+import { EvaluationHistory, StoredVerdictPage } from "./LiveWorkflow";
 import {
   demoDimensions,
   demoEvidence,
@@ -70,6 +71,10 @@ export function ScoreBars({
   );
 }
 export function VerdictPage() {
+  const { demo } = useWorkspace();
+  return demo ? <VerdictPreview /> : <StoredVerdictPage />;
+}
+function VerdictPreview() {
   const { demo, setDemo } = useWorkspace();
   const { id } = useParams();
   const [override, setOverride] = useState<Verdict | null>(null);
@@ -342,6 +347,21 @@ export function VerdictPage() {
   );
 }
 export function WhatIfPage() {
+  const { demo } = useWorkspace();
+  return demo ? (
+    <WhatIfPreview />
+  ) : (
+    <>
+      <PageHeading
+        eyebrow="Re-evaluate a concrete change"
+        title="What would make this GO?"
+        description="Open a stored result, review its hypothetical projections and apply a real scope change as a new evaluation version."
+      />
+      <EvaluationHistory />
+    </>
+  );
+}
+function WhatIfPreview() {
   const { demo, setDemo } = useWorkspace();
   const [scenario, setScenario] = useState("scope");
   const [show, setShow] = useState(false);

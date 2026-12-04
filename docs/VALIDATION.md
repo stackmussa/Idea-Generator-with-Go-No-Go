@@ -1,5 +1,21 @@
 # Validation report - 2026-11-29
 
+## Qwen 3B migration checkpoint — 2026-12-04
+
+Local backend/retrieval suite: 209 passed, 9 service-dependent skips. Frontend
+lint, production build and 37 component and contract tests passed. Ruff, mypy
+and Compose configuration validation passed. Controlled provider tests verify
+artifact substitution rejection. The exact local Ollama 3B install was
+verified independently against registry metadata. The model-only cold JSON
+smoke passed once WSL was stopped. A subsequent model-only run also passed three
+warm JSON probes. A focused real M10 scoring request was rejected on both
+attempts for invalid abstention fields. The schema now distinguishes supported
+scores from abstentions, with controlled tests passing and live recheck pending.
+The superseded 1.5B weights were removed. Three local
+browser regression tests passed, with two opt-in live cases skipped. Live model
+browser workflows and corpus semantics remain pending. See [Step 5](STEP5.md)
+for timings and limitations.
+
 | Check | Result | Evidence / limitation |
 |---|---|---|
 | Official PDFs | Passed | Complete 6-page description and 8-page guide extracted and read; preserved source originals |
@@ -143,3 +159,129 @@ verdicts, critic, approvals, model training and live AgenticOps are not tested
 as available features. Hosted CI and Nisar's PR/contract review are pending
 publication; local success must not be reported as hosted CI or team approval.
 The existing non-failing Starlette/httpx deprecation warning remains.
+
+## Password/profile/evidence review revision — 2026-12-01
+
+The user's follow-up replaces the previous password/profile bounds and evidence
+deferral. Registration now requires 8–128 characters including a special
+character, new profile writes require 5–20 skills, and grouped searchable
+skill/interest selectors support removable bubbles and per-student custom
+labels. Existing account login and legacy profile reads remain compatible.
+Authenticated M1 POST /evidence/search reuses canonical M6 search contracts.
+
+- Backend real-service regression: **154 passed**, including Postgres/Redis
+  recovery, Qdrant/corpus lineage, registration composition/count boundaries,
+  legacy profile compatibility, and new gateway auth/validation/error tests.
+- Frontend: **33 passed**; TypeScript/production build and ESLint passed.
+- Browser: responsive/keyboard/network checks **3 passed**; the expanded live
+  gateway journey **1 passed** with an exactly eight-character symbol-bearing
+  password, custom skill and interest persistence, and actual corpus search.
+- The 72 route/theme axe scans plus the open mobile dropdown scan passed.
+  The mobile dropdown screenshot was visually inspected; all generated images
+  remain ignored local output. Demo isolation remains enforced.
+- Ruff, strict mypy (65 source files), foundation configuration and whitespace
+  checks passed. The existing non-failing Starlette/httpx warning remains.
+
+Only local profile/gateway containers were recreated. Their 37 Linux dependency
+pins were checked against the lockfile and reused for the local source-layer
+rebuild; canonical Dockerfiles/dependency locks are unchanged for clean CI.
+No migration/reset/global skills catalog insertion was performed. Test fixtures
+were updated to the new requested rules rather than weakening validation.
+These revisions remain local and uncommitted for the user's requested review;
+no hosted CI, new PR, counterpart approval or merge is claimed.
+
+## Step 5 local checks — 2026-12-02
+
+Acceptance is **partial**. Actual original-BF16 inference and full live E2E are
+**NOT VERIFIED**, rather than passed or replaced with mocks.
+
+- `python -m pytest tests eval/retrieval -q`: **199 passed, 7 skipped**.
+  Skips require live Postgres/Redis/gateway/vector services, which remained off
+  to preserve RAM. The existing Starlette/httpx deprecation warning is non-fatal.
+- New suites cover model substitution/RAM/backpressure/JSON/citation rejection,
+  single retry, offline versus abstention, four agents/six dimensions, source
+  diversity, bounded debate, actual event order, idempotency, clarification,
+  cancellation, restart failure, ownership and immutable persistence.
+- `test_step5_gateway.py` exercises real in-process M1/M2/M3/M11 APIs with an
+  isolated migrated SQLite database and controlled retrieval/scorer fixtures:
+  validation → stored verdict → what-if v2 → history/comparison, cross-user
+  denial and stale baseline rejection. It is not a real-model/live-corpus test.
+- M11 tests include the official 70.5 example and 69.8667 sensitivity flip,
+  inclusive 50/70/confidence/floor boundaries, all gate outcomes, non-finite
+  rejection, least-confident perturbation and extractive objection handling.
+- Frontend Vitest: **37 passed**. TypeScript, ESLint and the production build
+  passed. New tests cover offline-disabled submission, actual intake payloads,
+  clarification events and response validation.
+- Playwright: **3 passed, 1 skipped**. Responsive/theme/accessibility, keyboard
+  and network-error regression checks passed. The real-gateway journey was
+  skipped because `UI_LIVE_API` and Docker were not enabled.
+- Ruff, strict mypy, foundation configuration and `git diff --check` passed.
+  The Step 5 Compose overlay validated with non-secret placeholders; no new
+  images were built or scanned, services started, or live DB schemas changed.
+- The benchmark preflight recorded NOT_VERIFIED before importing/loading the
+  model: only about 2.4–2.5 GiB RAM was free, below the 5 GiB CPU guard. No
+  weights or model runtime packages were downloaded/installed. Optional CPU
+  and Linux CUDA dependency locks were resolved from package metadata only.
+
+See [STEP5.md](STEP5.md) for package/checkpoint pins, benchmark commands, exact
+remaining acceptance work and distinctions between controlled and real results.
+
+### Subsequent user-authorized checkpoint download — 2026-12-02
+
+PASS: original pinned checkpoint download, all ten file sizes/hashes, safetensors
+header BF16 dtype/parameter count, original tokenizer chat template and absence
+of quantization configuration. Weight SHA-256:
+`dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee`.
+Total cached size: 3,098,973,447 bytes. Temporary ranges were cleaned after success.
+Verification report: ignored `output/step5/model-download-report.json`.
+NOT VERIFIED: CPU/GPU BF16 forward pass, runtime package compatibility,
+generation/scoring quality, latency/memory benchmark and live application E2E.
+The model was downloaded to disk without loading it or installing model libraries.
+
+### Runtime installation and requested Docker RAM cap — 2026-12-02
+
+- Installed the pinned CPU runtime into ignored `.venv-model`, separate from
+  `.venv`: Torch 2.14.1+cpu, Transformers 5.25.0 and the optional dependency lock.
+  `uv pip check` passed. A real 16×16 BF16 CPU operation returned BF16. CPU
+  capability reports AVX2; CUDA is unavailable. This is not full model inference.
+- Created the previously absent user `.wslconfig`: 2 GB RAM cap, four CPUs,
+  1 GB swap and `autoMemoryReclaim=dropCache`. Docker reports 1,998,118,912 bytes
+  usable VM RAM and four CPUs. This setting applies to all WSL 2 distributions.
+  No other distro was running when the required shutdown/restart was performed.
+- Added the opt-in laptop Compose overlay, applied last. Six current application
+  images built successfully from their canonical Dockerfiles, one at a time.
+  The additive `0002_step5` migration applied without resetting existing data.
+- All eleven app/data containers started healthy within the cap. Observed
+  combined container memory after the real browser journey was about 0.82 GiB;
+  later idle usage was about 0.60 GiB. No OOM kill or automatic restart was
+  observed. Profile was given 160 MiB after measured authentication use approached
+  the initial 128 MiB cap. These are development measurements, not load guarantees.
+- Real PostgreSQL/Redis suite: **16 passed**; isolated schemas and disposable
+  records were cleaned. Controlled scorer fixtures remain labeled as such.
+- Real Docker Step 5 checks: **2 passed**. Model-offline failure is durable,
+  owner-only and idempotent with no fabricated evaluations; clarification survives
+  an actual M3 restart and resumes. Restart is explicitly opt-in and skipped when
+  another user's workflow is active. Test accounts are removed afterward.
+- Fixed a completion/status/cancellation race in M3 and removed unbounded
+  per-run lock retention. Two regression cases preserve a terminal result when
+  the initial read is stale. The rebuilt orchestrator is running.
+- Backend/retrieval regression: **201 passed, 9 skipped** when optional live URLs
+  are absent. Ruff, strict mypy (83 files), configuration and whitespace pass.
+- Frontend: **37 passed**, TypeScript/ESLint/production build pass. Real browser
+  journey: **1 passed**, covering accounts/profiles, custom labels, draft/version
+  storage, restored draft comparison, niches, evidence search and session
+  persistence. No AI inference is claimed by that browser test.
+- Six current images (M1/M2/M3/M8/M9/M11) passed Trivy 0.76.2's CRITICAL gate:
+  **zero critical findings**. The first DB mirror timed out; the alternate official
+  GHCR registry downloaded the fresh DB successfully. Reports' filesystem layer
+  hashes match current images. Reports and summary remain ignored under
+  `output/security/step5/`. HIGH findings and the unbuilt model-runtime image
+  are not covered by this zero-CRITICAL statement.
+- Full-model benchmark: **NOT VERIFIED**. The unchanged 5 GiB CPU guard declined
+  loading at about 0.94 GiB free host RAM with the capped app running. No model
+  dtype/quantization or guard was relaxed. Report: `output/step5/model-benchmark.json`.
+
+Backend containers and the local frontend at http://127.0.0.1:5173 remain running
+for review. The UI correctly leaves live AI unavailable without the model. Full
+BF16 Discover/Validate/scored what-if E2E and actual counterpart review remain
+required for Step 5 completion. No new commit/push/PR/merge was performed.

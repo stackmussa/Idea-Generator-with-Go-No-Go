@@ -1,6 +1,5 @@
 # Architecture foundation
-Status: infrastructure foundation exists; shared M1/M2 contracts are implemented.
-M1 gateway and M2 account/profile/session foundations are implemented and locally tested. Other modules and the joint workflows remain pending; GitHub review/merge is separate.
+Current status: Step 5 connects M3/M8/M9/M10/M11, persistence and the browser. The Windows Ollama deployment targets Qwen2.5-3B-Instruct Q8_0 pinned in the shared manifest. M10 verifies the exact artifact and warm-up, M3 checks the configured provider and identity, and the gateway forwards the versioned readiness response. The optional BF16 path shares the same upstream checkpoint. See [Step 5](STEP5.md) for measured results and pending live acceptance.
 
 | Module | Responsibility and communication |
 |---|---|
@@ -14,7 +13,7 @@ M1 gateway and M2 account/profile/session foundations are implemented and locall
 | M8 | Ideator, Gap Analyst, Skeptic; maximum 3 debate rounds; cite gaps, drop evidence-defeated ideas. |
 | M9 | Four parallel scorers: demand/pain, competition/differentiation, feasibility, risk; six dimensions including learning allocated explicitly in future rubric contracts. Computed features + M10 judgment; abstain without evidence. |
 | M10 | Separate scoring container, POST /score; strict JSON validation, one retry, hosted fallback via M5 and trace. Never decides verdict. |
-| M10t | Offline GPU training, evaluation, adapter merge, optional quantization, versioned model artifact. |
+| M10t | Later offline GPU training, evaluation, standard LoRA and versioned unquantized artifact. The original BF16 checkpoint remains untouched; the local Q8_0 inference artifact is separate. |
 | M11 | Pure deterministic code, gates then weighted scores/confidence, challenge adjustments, sensitivity and what-if; rules from ConfigMap. |
 | M12 | Evidence checks, input rails, prompt injection defense and budget approval enforcement. |
 | M13 | JSONL traces, replay, version registry, budgets/metrics, evaluation harness, freshness/coverage/distribution drift and dashboard. |
@@ -113,9 +112,13 @@ claimed; sparse real trends abstain even though controlled trend tests pass.
 `services/web_ui` adds React/TypeScript with Vite and plain CSS. Its same-origin
 `/api` proxy reaches only the existing M1 gateway. Memory-only bearer sessions,
 Zod boundary validation, safe error mapping and explicit demo-mode fetch guards
-preserve existing service contracts. No new backend route or algorithm was
-introduced. Internal M6 search remains unexposed, as requested by the user;
-M7 responses retain their real citations inside the niche explorer.
+preserve service boundaries. The user's follow-up authorizes M1
+POST /evidence/search, a bounded authenticated facade over canonical M6 search.
+The evidence overlay selects internal knowledge-live; browsers never call M6
+or pass it bearer credentials. No AI/verdict algorithm was introduced.
+The same revision sets registration passwords to 8–128 characters plus a special
+character and profile writes to 5–20 skills. Legacy accounts/profiles remain
+readable. Searchable grouped selectors store custom labels only per student.
 
 The UI covers U1–U10 layouts while Step 5–6 outputs remain visibly unintegrated
 or use isolated `ui-preview.v1` presentation fixtures. The route/API/readiness

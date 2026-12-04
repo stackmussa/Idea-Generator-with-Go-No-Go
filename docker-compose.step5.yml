@@ -1,0 +1,68 @@
+# Apply after docker-compose.yml and docker-compose.evidence.yml. Model M10 runs
+# through native Windows Ollama by default; weights stay outside the Docker VM.
+services:
+  scorer:
+    profiles: !override [step5]
+    environment:
+      SCORER_MODE: ollama
+      MODEL_LOAD: 'true'
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL_TAG: ${OLLAMA_MODEL_TAG:-}
+      MODEL_MAX_CONCURRENT_REQUESTS: ${MODEL_MAX_CONCURRENT_REQUESTS:-1}
+      OLLAMA_TEMPERATURE: ${OLLAMA_TEMPERATURE:-0}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+      MODEL_CONTEXT_LENGTH: ${MODEL_CONTEXT_LENGTH:-2048}
+      MODEL_MAX_NEW_TOKENS: ${MODEL_MAX_NEW_TOKENS:-256}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-220}
+    mem_limit: 128m
+  profile:
+    environment:
+      WORKFLOW_SERVICE_TOKEN: ${WORKFLOW_SERVICE_TOKEN:?Set a dedicated random secret of at least 32 characters}
+  gateway:
+    environment:
+      WORKFLOW_MODE: step5
+      STEP5_MODEL_PROVIDER: ${STEP5_MODEL_PROVIDER:-ollama}
+  orchestrator:
+    profiles: [step5]
+    environment:
+      WORKFLOW_MODE: step5
+      STEP5_MODEL_PROVIDER: ${STEP5_MODEL_PROVIDER:-ollama}
+      WORKFLOW_SERVICE_TOKEN: ${WORKFLOW_SERVICE_TOKEN:?Set WORKFLOW_SERVICE_TOKEN}
+      KNOWLEDGE_SERVICE_URL: http://knowledge-live:8000
+      NICHE_SERVICE_URL: http://niche-analyst:8000
+      PROFILE_SERVICE_URL: http://profile:8000
+      IDEATION_SERVICE_URL: http://ideation:8000
+      VALIDATION_SERVICE_URL: http://validation-agents:8000
+      VERDICT_SERVICE_URL: http://verdict-engine:8000
+      SCORER_SERVICE_URL: ${STEP5_SCORER_URL:-http://scorer:8000}
+    depends_on: !override
+      profile: {condition: service_healthy}
+      knowledge-live: {condition: service_healthy}
+      niche-analyst: {condition: service_healthy}
+      ideation: {condition: service_started}
+      validation-agents: {condition: service_started}
+      verdict-engine: {condition: service_started}
+      scorer: {condition: service_started}
+    mem_limit: 256m
+  ideation:
+    profiles: [step5]
+    build: {context: ., dockerfile: services/ideation/Dockerfile}
+    image: idea-validator-ideation:${IMAGE_TAG:-foundation}
+    command: [python, -m, uvicorn, services.ideation.app:app, --host, 0.0.0.0, --port, '8000', --no-proxy-headers]
+    environment:
+      SCORER_SERVICE_URL: ${STEP5_SCORER_URL:-http://scorer:8000}
+    mem_limit: 96m
+  validation-agents:
+    profiles: [step5]
+    image: idea-validator-validation:${IMAGE_TAG:-foundation}
+    build: {context: ., dockerfile: services/validation/Dockerfile}
+    command: [python, -m, uvicorn, services.validation.app:app, --host, 0.0.0.0, --port, '8000', --no-proxy-headers]
+    environment:
+      SCORER_SERVICE_URL: ${STEP5_SCORER_URL:-http://scorer:8000}
+    mem_limit: 128m
+  verdict-engine:
+    profiles: [step5]
+    image: idea-validator-verdict:${IMAGE_TAG:-foundation}
+    build: {context: ., dockerfile: services/verdict_engine/Dockerfile}
+    command: [python, -m, uvicorn, services.verdict_engine.app:app, --host, 0.0.0.0, --port, '8000', --no-proxy-headers]
+    mem_limit: 128m

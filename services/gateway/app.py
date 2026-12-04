@@ -14,6 +14,7 @@ from services.gateway.routes import router
 from services.gateway.workflows import router as workflow_router
 from services.gateway.niches import router as niche_router
 from services.gateway.evidence import router as evidence_router
+from services.gateway.product import router as product_router
 
 
 def create_app(
@@ -88,6 +89,7 @@ def create_app(
     app.include_router(workflow_router)
     app.include_router(niche_router)
     app.include_router(evidence_router)
+    app.include_router(product_router)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

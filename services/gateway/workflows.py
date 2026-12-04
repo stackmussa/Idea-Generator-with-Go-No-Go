@@ -1,6 +1,7 @@
 """Thin M1 integration: authenticate through M2, never trust a client owner ID."""
 
 from uuid import UUID
+import os
 
 import httpx
 from fastapi import APIRouter, Request
@@ -9,6 +10,7 @@ from starlette.responses import Response
 
 from shared.api import error_response
 from shared.contracts import StudentProfileResponse
+from shared.decision import ProductRun
 from shared.workflow import DiscoverRequest, RunAccepted, RunRecord, ValidateRequest, WorkflowInput
 
 router = APIRouter()
@@ -52,6 +54,37 @@ async def submit(request: Request, kind: str, body: DiscoverRequest | ValidateRe
     profile = await profile_for(request)
     if isinstance(profile, Response):
         return profile
+    if os.getenv("WORKFLOW_MODE", "step2") == "step5":
+        from services.gateway.product import start_product
+        from shared.decision import Step5Request
+
+        if isinstance(body, ValidateRequest) and body.idea_id is not None:
+            profile_client: httpx.AsyncClient = request.app.state.profile_client
+            try:
+                owned = await profile_client.get(
+                    f"/ideas/{body.idea_id}/versions",
+                    headers={"Authorization": request.headers.get("Authorization", "")},
+                )
+                if owned.status_code == 404:
+                    return error_response(request, 404, "not_found", "Idea not found")
+                owned.raise_for_status()
+            except httpx.HTTPError:
+                return error_response(
+                    request, 503, "dependency_unavailable", "Idea ownership could not be verified"
+                )
+
+        return await start_product(
+            request,
+            Step5Request(
+                kind="validate" if isinstance(body, ValidateRequest) else "discover",
+                profile=profile,
+                idea=body.idea.model_copy(update={"source": "own"})
+                if isinstance(body, ValidateRequest)
+                else None,
+                idea_id=body.idea_id if isinstance(body, ValidateRequest) else None,
+                query=body.niche or "" if isinstance(body, DiscoverRequest) else "",
+            ),
+        )
     idea = body.idea if isinstance(body, ValidateRequest) else None
     query = (
         (idea.title + " " + idea.text)[:500]
@@ -92,8 +125,12 @@ async def validate(body: ValidateRequest, request: Request) -> Response:
     return await submit(request, "validate", body)
 
 
-@router.get("/runs/{run_id}", response_model=RunRecord)
+@router.get("/runs/{run_id}", response_model=RunRecord | ProductRun)
 async def status(run_id: UUID, request: Request) -> Response:
+    if os.getenv("WORKFLOW_MODE", "step2") == "step5":
+        from services.gateway.product import owned_run
+
+        return await owned_run(request, run_id)
     profile = await profile_for(request)
     if isinstance(profile, Response):
         return profile

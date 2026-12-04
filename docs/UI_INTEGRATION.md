@@ -1,5 +1,16 @@
 # Step 4 interface, API inventory and Nisar handoff
 
+Step 5 model migration: authenticated M1 `GET /workflows/ready` relays the
+M3-verified `scorer-model.v1` response. The browser validates the provider,
+precision and revision shape and displays the model name from the response.
+Stored verdicts continue using their original model labels.
+
+**2026-12-02 update:** Step 5 producer/consumer code is now implemented locally.
+The historical table below describes Step 4. Current run/result/history/what-if
+and comparison endpoints, model-offline behavior and outstanding real-model
+acceptance gates are recorded in [STEP5.md](STEP5.md). Real BF16 E2E remains
+NOT VERIFIED; no integration success or team approval is inferred from fixtures.
+
 Checkpoint: 2026-12-01. Owner: Mussa, with Codex assistance. Baseline main
 `1e60208` includes the completed Step 3 counterpart reviews and merges. Sources
 read: both official PDFs, the complete project plan, original workflow,

@@ -254,7 +254,7 @@ export function Dashboard() {
             </div>
             <div className="integration-row">
               <span>AI verdict engine</span>
-              <Status state="not_integrated" />
+              <ModelAvailability />
             </div>
             <p className="metadata">
               {demo
@@ -286,3 +286,4 @@ export function Dashboard() {
     </>
   );
 }
+import { ModelAvailability } from "./LiveWorkflow";

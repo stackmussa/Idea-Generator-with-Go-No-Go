@@ -1,7 +1,7 @@
 # Idea Generator with Go / No-Go
 CS4032 Software Construction and Development. Team: Mussa Raza and Nisar Ahmad.
 
-Status: Step 3 is reviewed and merged (PRs #18 and #20). Step 4's React/TypeScript interface is implemented locally with real accounts, profiles, draft/text history and niche analysis, plus explicit previews for future capabilities. Publication and counterpart review are tracked in the AI/progress log. Full AI Discover/Validate, scoring/verdicts, critic and live AgenticOps remain future Steps 5–6. M11 will produce GO, PIVOT, NO-GO or INSUFFICIENT EVIDENCE; BORDERLINE describes stability.
+Status: Steps 1–4 are merged. Step 5 is tracked in [PR #25](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/pull/25) and [Issue #23](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/issues/23). It includes deterministic M11 verdicts, agents, durable evaluations and UI integration. Local inference targets the exact Qwen2.5 3B Instruct Q8_0 Ollama artifact pinned in the model manifest. Full live workflow acceptance and counterpart review are pending. See [current evidence, license and commands](docs/STEP5.md).
 
 Current stack: Python 3.12/FastAPI/Pydantic, React/TypeScript/Vite, Postgres, Redis, Qdrant, Docker and GitHub Actions. Fine-tuned 1B–3B serving, application Kubernetes deployment and full Jenkins promotion remain later milestones.
 
@@ -80,7 +80,9 @@ Step 4 web UI: [run/check/design instructions](services/web_ui/README.md) and
 [route/API/readiness matrix, U1–U10 mapping and Nisar handoff](docs/UI_INTEGRATION.md).
 From `services/web_ui`, run `pnpm install --frozen-lockfile` then `pnpm dev`;
 open http://127.0.0.1:5173 . Demo mode is explicit, labeled and network-isolated.
-Evidence search remains unintegrated by user decision; real niche citations
-remain accessible. Future contracts are drafts for counterpart review, not
+Evidence search now uses authenticated M1 POST /evidence/search, as authorized
+in the user's follow-up. Registration requires 8–128 characters with a special
+character. Profile selectors support 5–20 skills, interest suggestions and
+custom per-student entries. Future contracts are drafts for counterpart review, not
 live API claims. Progress and publication/review status remain in
 [the existing AI/progress log](docs/ai-usage-log.md).

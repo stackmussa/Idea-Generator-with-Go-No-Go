@@ -1,0 +1,20 @@
+# Optional CPU BF16 image. Building installs large runtime packages, never weights.
+# The normal scorer Dockerfile remains the lightweight mock/contract image.
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
+WORKDIR /build
+COPY requirements.lock.txt requirements-model.lock.txt ./
+RUN python -m pip install --no-cache-dir --prefix=/install -r requirements.lock.txt -r requirements-model.lock.txt --extra-index-url https://download.pytorch.org/whl/cpu
+
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+RUN useradd --uid 10001 --create-home app
+WORKDIR /app
+COPY --from=build /install /usr/local
+COPY services/__init__.py ./services/__init__.py
+COPY services/scorer ./services/scorer
+COPY shared ./shared
+COPY config ./config
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SCORER_MODE=base MODEL_LOAD=true MODEL_DEVICE=cpu HF_HOME=/models
+USER app
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=120s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)"
+CMD ["python", "-m", "uvicorn", "services.scorer.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-proxy-headers"]

@@ -18,6 +18,7 @@ from services.profile.cache import RedisStore, Store
 from services.profile.config import Settings
 from services.profile.routes import Resources, resources, router
 from services.profile.security import Passwords, ServiceError, Sessions
+from services.profile.workflows import router as product_router
 from shared.api import configure_api, error_response
 
 
@@ -92,6 +93,7 @@ def create_app(
         return {"status": "ready", "service": "profile"}
 
     app.include_router(router)
+    app.include_router(product_router)
     return app
 
 

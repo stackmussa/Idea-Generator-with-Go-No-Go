@@ -3,11 +3,13 @@
 Mussa owns this React/TypeScript client. It uses plain CSS and native controls;
 there is no new component framework. Backend contracts remain Python/Pydantic.
 Step 3 is merged on main (PRs #18, #20 and merge record #21). Step 4 introduces
-the interface; Step 5 AI results and Step 6 live AgenticOps are still pending.
+the interface. Step 5 UI integration is implemented locally; real-model E2E is
+NOT VERIFIED. Step 6 live AgenticOps remains pending. See the
+[Step 5 record](../../docs/STEP5.md) for exact backend topology and limitations.
 Read [the integration and handoff record](../../docs/UI_INTEGRATION.md) before
-wiring additional endpoints. Authenticated evidence search uses the M1 gateway
-and canonical M6 contract. Step 5 model and verdict previews stay labeled until
-their real workflows pass acceptance.
+wiring additional endpoints. The user's follow-up authorized an authenticated
+M1 evidence-search route reusing M6 contracts. No generation, model or verdict
+algorithm is implemented by the interface.
 
 ## Run
 
@@ -35,6 +37,17 @@ The backend issues opaque bearer sessions. Tokens remain in React memory;
 refreshing the page requires signing in again. Logout revokes the session;
 expiry/401 clears client state. Only theme/density preferences use localStorage.
 There is no session refresh, password reset or email verification endpoint.
+
+Registration requires 8–128 characters including a special character such as
+$, @, # or &. Skills require 5–20 selections; interests allow up to 30. Both
+fields have grouped searchable suggestions, removable bubbles and custom
+entries saved only to that student's profile, never the shared suggestion list.
+Existing accounts and legacy profiles remain accessible.
+
+The live evidence library searches the retained corpus through M1 with source,
+niche, publication-since and result-limit filters. Exact excerpts retain their
+URLs/citation IDs and retrieval dates. Individual publication dates are not
+returned by this API and are not invented.
 
 The landing page's **Explore a labeled demo** opens `?mode=demo`. This is always
 explicit, never a fallback after failure. All samples are `ui-preview.v1`, in

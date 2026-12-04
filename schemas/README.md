@@ -5,7 +5,8 @@ do not copy them or maintain another handwritten JSON Schema. OpenAPI and
 `model_json_schema()` derive from this same source. `shared/api.py` supplies
 HTTP error handling and request IDs for M1/M2.
 
-Status: `m1-m2.v1` adopted by Mussa under the user's 2026-11-29 authorization.
+Status: `m1-m2.v1.1`; the user authorized the password/profile revision on 2026-12-01.
+The original v1 was adopted under the user's 2026-11-29 authorization.
 The user reports both teammates reviewed and accepted these contracts. Formal
 GitHub review/merge remains separate. Models validate data; M2 now implements
 authentication/persistence in services/profile. Contract fixtures remain distinct
@@ -18,11 +19,15 @@ compute, goal, interests. StudentProfileResponse adds server-owned user_id,
 profile_version and updated_at; input forbids those server-owned fields.
 
 ```json
-{"skills":["Python","React"],"hours_per_week":10,"weeks_available":12,
+{"skills":["Python","React","SQL","Git","Research"],"hours_per_week":10,"weeks_available":12,
  "team_size":2,"compute":"laptop","goal":"course_project","interests":["education"]}
 ```
 
-Skills may be empty for beginners; max 50. Interests default empty; max 30.
+New writes require 5–20 skills. Interests default empty; max 30. Responses still
+accept legacy profiles with 0–50 skills so their owners can sign in and update
+to the new bounds. No database migration is needed. Searchable grouped selectors
+show removable bubbles. Custom labels stay in that student's profile arrays;
+they never modify a global skills/interests catalog.
 Labels trim whitespace, reject blanks, max 64 characters, no duplicates ignoring
 case. Hours are finite numbers 0-168/week; zero permits honest infeasibility.
 Weeks: integer 1-104; team size: integer 1-100. Reject numeric strings and booleans.
@@ -33,7 +38,7 @@ Profile versions start at 1, increment atomically on each persisted update.
 
 ## Endpoints and response models
 
-No new URL prefix; the schema set is versioned as m1-m2.v1. M1 is public;
+No new URL prefix; the schema set is versioned as m1-m2.v1.1. M1 is public;
 M2 owns auth/persistence. Forward bearer credentials, never trust a client user_id.
 
 | Method/path | Request | Success | Authentication |
@@ -54,8 +59,10 @@ Registration does not log in automatically; call /auth/login separately.
 
 - JSON email/password at registration/login. Strip/casefold email including local
   part for account identity; syntax validation, no DNS lookup. This is an app rule.
-- Password 12-128 characters, preserved exactly; never trim/casefold. SecretStr
-  masks model repr/serialization; no composition rule. Future M2 stores Argon2id
+- Registration passwords: 8–128 characters including a non-alphanumeric,
+  non-whitespace character, such as $, @, # or &. Login preserves access to
+  existing accounts without imposing the new composition rule. Never trim or
+  casefold passwords. SecretStr masks model repr/serialization. M2 stores Argon2id
   hashes, not passwords or reversible encryption.
 - Login returns access_token, token_type=bearer, expires_in seconds. The token
   is intentionally present in the login JSON and excluded from repr; never log
@@ -183,9 +190,21 @@ See M7 README for thresholds, storage/migrations, bounds and interpretation.
 
 The React client runtime-validates the existing M1/M2 and M7 response shapes in
 `services/web_ui/src/services/contracts.ts`. The Python models above remain
-canonical. No auth/session/schema/gateway API was changed for the UI. Evidence
-search stays unintegrated by explicit user decision; niche responses still
-carry canonical real EvidenceItems. See `docs/UI_INTEGRATION.md` for the route
+canonical. The user's follow-up authorizes the password/profile validation
+revision and authenticated M1 POST /evidence/search, reusing canonical M6
+SearchRequest/SearchResponse. M6 remains internal and never receives browser
+bearer credentials. Niche responses retain canonical real EvidenceItems. See `docs/UI_INTEGRATION.md` for the route
 matrix, supported filters and proposed future contract families. Those proposals
 and `ui-preview.v1` fixture data await Nisar's producer/consumer review; they
 must not be treated as approved live AI/event/verdict contracts.
+
+## Step 5 contracts — local implementation, real inference pending
+
+`shared/decision.py` now defines EvidenceSnapshot, GateInputs, DecisionInput,
+Decision, ModelContext/BaseScoreRequest, Candidate/ModelTask, ProductRun and
+PersistEvaluation/EvaluatedIdea. `shared/scoring.py` adds optional extractive
+gate facts and rejects non-finite features. Every boundary rejects unknown fields.
+M11 alone computes verdicts; M10 can emit scores, abstentions and supported facts.
+See [Step 5](../docs/STEP5.md) for endpoint payloads, policy versions, conservative
+source independence/effort/risk assumptions and pending acceptance. These are
+implemented contracts, not proof of real-model E2E or counterpart approval.

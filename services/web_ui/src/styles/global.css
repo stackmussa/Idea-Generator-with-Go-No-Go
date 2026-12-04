@@ -3295,3 +3295,27 @@
     }
   }
 }
+@layer components {
+  .table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+  .table-scroll table {
+    width: 100%;
+    min-width: 650px;
+    border-collapse: collapse;
+    text-align: left;
+  }
+  .table-scroll th,
+  .table-scroll td {
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .run-events {
+    padding-left: 24px;
+  }
+  .run-events li {
+    padding: 8px 0;
+  }
+}

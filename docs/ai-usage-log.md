@@ -293,3 +293,265 @@ contracts. Nisar's concrete review checklist is in UI_INTEGRATION.md. Evidence
 search is deferred by user choice, rather than silently marked complete.
 Main and its protection are unchanged. No claim that Step 4's joint human
 acceptance gate is complete is made until those reviews occur.
+
+## User review revisions — password, profile pickers and evidence search
+
+2026-12-01: Mussa requested an 8-character minimum with a special character for
+registration, grouped searchable skills/interests with removable selected
+bubbles and custom entries, 5–20 selected skills, and completion of the public
+evidence gateway route. This explicitly supersedes the earlier evidence-search
+deferral. He asked for time to review before proceeding.
+
+Codex implemented these changes locally under Mussa's ownership. Canonical
+`m1-m2.v1.1` enforces 8–128 registration characters plus a non-alphanumeric,
+non-whitespace symbol; login remains compatible with existing passwords.
+New profile writes require 5–20 skills. Legacy profiles remain readable so
+owners can update them, rather than being locked out. Interests retain their
+existing optional 30-entry limit. Both selectors use extensive grouped local
+suggestions, keyboard search, removable bubbles and custom labels. Custom
+labels persist only in that student's existing profile arrays; no shared
+catalog records, tables or migrations are introduced.
+
+M1 POST /evidence/search authenticates through M2 and forwards canonical M6
+SearchRequest/Response with source/niche/since/limit support. Only the request
+ID reaches internal M6; browser bearer credentials and arbitrary upstreams
+cannot be forwarded. The evidence overlay targets knowledge-live. UI source
+references retain actual quotes, IDs, URLs, retrieval timestamps and synthetic
+flags. No individual publication timestamp is invented. The previous deferred
+status is replaced; unfinished AI/verdict/critic/telemetry capabilities stay
+explicitly unintegrated.
+
+Build/type/lint and 33 frontend tests passed. The three responsive/keyboard/
+network browser tests passed, including an open-dropdown accessibility scan;
+the real browser journey separately passed with an exactly eight-character
+password, saved custom skills/interests, logout/re-login persistence and actual
+gateway evidence search. Python lint/types/config checks passed. Exact backend
+regression results are recorded in VALIDATION.md.
+
+The first canonical local image rebuild was stopped while redundantly
+downloading packages. Both existing images were checked against all 37 Linux
+lockfile pins; every version matched. Local development images were then
+rebuilt using those existing dependency layers plus current source, retaining
+non-root users/health checks. Only profile/gateway were recreated; no data
+volumes or database schemas were reset. Canonical Dockerfiles/locks are
+unchanged and remain the clean CI build path. Temporary local build helpers
+and screenshots are ignored output, not publication files.
+
+Review checkpoint: these follow-up changes are uncommitted and unpushed for the
+user's requested review. Earlier Step 4 commits remain local. Do not publish or
+advance the next feature until the user returns feedback/authorization. The
+existing unrelated audit/checklist/prompt edits remain preserved.
+
+## Step 5, both workstreams — 2026-12-02
+
+Authorization: the user requested both members' Step 5 implementation, supplied
+`step5_prompt_no_quantization.md`, asked to ignore local prompt Markdown, then
+asked to release/recheck RAM. This supersedes the prior Step 4 review pause for
+new development. Work was performed in one Codex session under Mussa's current
+Git identity; no Nisar authorship or reciprocal review was fabricated.
+
+Implemented Mussa's deterministic M11 rules and M1/M2/UI integration, and
+Nisar's M3 state machine, M8 bounded debate, four M9 agents and original BF16 M10
+adapter. Shared additions cover canonical schemas, additive evaluation/run
+migration, service-token writes, owned history/comparison, idempotency, actual
+progress/clarification/cancel, immutable what-if versions, optional model locks,
+module Dockerfiles/overlay and a Kaggle-ready production-adapter benchmark.
+Prompt files and local master/workflow documents are ignored; weights/output
+remain excluded. Existing unrelated working-tree changes were preserved.
+
+Checks: backend/retrieval 199 passed, 7 live-service skips; frontend 37 passed;
+browser regression 3 passed, 1 live-gateway skip; build/type/lint/config checks
+passed. Tests using controlled scorer/retrieval fixtures are explicitly labeled.
+No real model output, benchmark latency, fine-tuning, deployment or team approval
+is claimed. Current implementation/assumptions and review groups are in STEP5.md.
+
+The user closed unused apps; available RAM rose from about 1.9 GiB to 2.48 GiB
+(later 2.43 GiB). Docker and WSL were already stopped. No user apps were killed.
+The model preflight declined CPU loading below 5 GiB free RAM, preserving native
+BF16 and the fixed checkpoint. No large download, installation or hosted call
+was made. Full Step 5 acceptance remains NOT VERIFIED until unchanged original
+Qwen runs on suitable hardware and passes the live application journeys.
+
+Publication state: no new commit, push, PR or merge. Prior local Step 4 commits
+and uncommitted review follow-ups remain intact. Actual counterpart review,
+published CI, real Postgres/Redis/Compose/image checks and BF16 E2E remain open.
+
+## Original model download — 2026-12-02
+
+The user explicitly requested downloading the model, then confirmed that the
+Internet was reconnected after an interruption near 60%. Download completed:
+Qwen/Qwen2.5-1.5B-Instruct at revision
+989aa7980e4cf806f80c7fef2b1adb7bc71aa306. All ten original checkpoint/tokenizer/
+configuration/license files are stored in the ignored local Hugging Face cache;
+total size 3,098,973,447 bytes. Small files passed upstream Git blob hashes;
+model.safetensors passed upstream SHA-256
+dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee.
+Header inspection verified BF16 storage for all 1,543,714,304 parameters, without
+loading weights. The original chat template is present and configuration has no
+quantization settings. No Torch/Transformers installation, model inference,
+quantization, hosted call, commit or push occurred.
+
+Resumable bounded range requests preserved downloaded data during DNS/connection
+failures. A downloader-only resolver used freshly queried official-host addresses
+with normal HTTPS certificate verification; no Windows DNS/hosts/proxy settings
+were changed. Temporary byte ranges were removed after full hash verification.
+The local helper and report are ignored output. See STEP5.md for the cache path
+and output/step5/model-download-report.json for machine-readable verification.
+The download gate is now passed; BF16 execution and live application E2E remain
+NOT VERIFIED because the existing RAM/runtime blocker is unchanged.
+
+## Step 5 completion attempt and Docker memory budget — 2026-12-02
+
+The user requested trying to complete Step 5, then explicitly asked to limit
+Docker RAM so the project can run. Installed the pinned CPU model packages in
+isolated ignored `.venv-model`; dependency checking and a small real BF16 CPU
+operation passed. The original downloaded weights remain unchanged and unloaded.
+
+Docker initially reduced free host RAM to about 0.8 GiB without containers.
+Applied the user-authorized 2 GB/four-CPU WSL cap, 1 GB swap and automatic cache
+reclamation in the previously absent user `.wslconfig`. No other distro was
+running during restart. Added `docker-compose.laptop.yml` with measured service
+limits and database/cache/vector tuning, leaving normal configurations and data
+volumes intact. The new environment is excluded from both Git and Docker context.
+Private service settings were added only where missing in ignored `.env`; no
+secrets were logged. No user applications were terminated.
+
+Six canonical application images built; all eleven app/data containers are
+healthy. Actual Postgres/Redis tests passed (16); actual Step 5 model-offline and
+clarification-restart tests passed (2). The real browser storage/evidence journey
+passed (1), alongside 37 frontend tests and production build/type/lint. Restored
+draft-text comparison alongside scored comparison and updated the live browser
+test to retain Step 4 coverage. Fixed an M3 race so status/cancel cannot replace
+a concurrently completed result, with two focused regression cases. Current
+backend/retrieval regression is 201 passed, 9 optional-service skips; Ruff/mypy
+and configuration checks pass.
+
+Six current application images have zero CRITICAL findings in fresh Trivy scans;
+the first DB mirror timed out, and the alternate official registry succeeded.
+Layer digests were checked against the current built images. Detailed reports
+remain ignored output; no broader all-severity or model-image pass is claimed.
+
+Measured app containers used about 0.82 GiB after the live browser journey and
+about 0.60 GiB later idle, with no observed OOM kill/restart. Frontend and capped
+backend remain available locally for review. Full original-Qwen inference still
+declined safely below the 5 GiB guard; a small BF16 operation is not a substitute
+for real model E2E. No quantization, precision fallback, guard bypass, paid call,
+fine-tuning, invented score, teammate review, commit, push or merge occurred.
+Full real-model Discover/Validate/scored what-if and human review remain open.
+
+## Publication authorization and review handoff — 2026-12-02
+
+The user explicitly requested publishing all previously local Step 4 commits,
+reviewed UI fixes, Step 5 work and Docker limits. Confirmed authenticated account
+stackmussa and repository-local Mussa identity. main still requires one actual
+counterpart approval and strict foundation/image-security/secret-scan checks,
+including administrators. Protection was not weakened; no identity was switched.
+
+Created publication issue #22 and remaining Step 5 acceptance issue #23. Pushed
+the existing four-commit Step 4 branch and opened PR #24 with Nisar's actual
+account (malik-nisarahmad) requested as reviewer. Committed the follow-up work in
+separate groups for profile rules, deterministic verdict/contracts, agents/model,
+gateway/persistence, connected UI and laptop/validation documentation on the
+dependent branch codex/23-step5-workflows. Current dependent PR/check status is
+linked from issue #23; GitHub is the source of truth for subsequent approvals.
+
+Pre-push secret scans passed for both the original Step 4 snapshot and the current
+publication-only source export (239 files). Ignored .env, virtual environments,
+weights, local prompt/master documents and output artifacts are excluded from
+publication. Historical audit/checklist files were preserved and labeled as
+snapshots so their old audit-only scope does not override current instructions.
+
+The publication carries the real-model NOT_VERIFIED limitation. No Step 5
+completion, independent human review or protected merge is claimed. Review Step 4
+before the dependent Step 5 PR; after Step 4 merges, retarget the latter to main.
+
+## 2026-12-02 — Q8 local inference and 1536 MB WSL follow-up
+
+The user supplied a new final Step 5 prompt that explicitly replaced the prior
+no-quantization restriction for local inference. Codex inspected the official
+PDFs, current PRs, working tree, adapters, Compose topology, UI contracts, and
+machine memory. The official guide permits optional CPU quantization/Ollama.
+The original BF16 download/cache was not converted or removed. Windows Ollama
+0.40.19 pulled and verified the exact Qwen2.5 1.5B Q8_0 tag. Codex added a small
+M10 adapter with official tag/digest/architecture checks, real warm-up, one
+active model inference, finite waiting queue, strict existing citation checks,
+and truthful provider readiness. No fine-tuning, hosted model or paid call was
+performed.
+
+The existing 2 GB `.wslconfig` was backed up and changed only to 1536 MB after
+gracefully stopping project containers; Docker/WSL were restarted and reported
+1,469,632,512 usable bytes. Native Ollama remained bound to Windows loopback;
+the scorer container reached it through Docker Desktop's host path. Twelve
+required app/data containers became healthy. A real Q8 warm-up and two small
+independent JSON probes passed. A first live Validate run failed due a four-slot
+queue admitting fewer than six fan-out scores. A second showed actual scoring
+but a 90 s queue deadline and profile polling pressure. The queue and deadline
+were corrected while preserving one active inference. The third real Validate
+run produced six M10 200 responses, one M9 200 assessment, M11 verdict 200 and
+one persisted M2 evaluation. It completed with six truthful abstentions and an
+INSUFFICIENT_EVIDENCE verdict because retrieval returned one unrelated source.
+A shorter retrieval query produced a source-diverse fourth run, but M10 rejected
+invalid model outputs twice per score; M3 recorded a failure with no invented
+results. Windows free RAM fell below 200 MiB and Docker's API returned 500, so
+Codex stopped Docker Desktop/WSL and unloaded Ollama while preserving volumes.
+These are observed results, not a claim that Step 5 is complete. The pre-existing
+`unslop` CSS and earlier local
+memory note remain separate from this work and must not be published without
+explicit authorization. Nisar has not been impersonated or credited with this
+Codex-authored follow-up.
+
+## Step 5 Qwen 3B migration — 2026-12-04
+
+Mussa directed the migration. Codex worked across the model and verdict/UI
+workstreams on an isolated branch based on PR #25 and merged the completed Step
+4 work from main. Codex updated runtime model identity checks and benchmarks,
+readiness and comparison contracts, browser regression coverage and setup
+documentation. The exact Ollama artifact was downloaded and passed a cold JSON
+smoke test. Codex removed the verified superseded project weights after the
+smoke test. Warm and live application acceptance are pending sufficient free
+Windows memory. Mussa and Nisar retain their workflow responsibilities and
+counterpart review is pending.
+
+## Step 5 live acceptance follow-up — 2026-12-04
+
+Mussa requested both workstreams' live acceptance. Codex measured the Windows,
+Docker and WSL memory budgets, ran the verified Qwen 3B artifact through the
+real M10 container and started real Playwright acceptance. Codex unloaded the
+idle model before retries, reclaimed clean WSL cache and stopped M10 when
+Windows ran below the measured headroom target. No unrelated user apps were
+stopped. Codex tightened the scoring prompt and idle residency and added
+latency logging, task-specific generation schemas and failure screenshots.
+Codex also removed redundant M7 classification work after a gateway test found
+its analysis timed out. It moved shared input ahead of dimension-specific
+scoring instructions to increase prompt reuse and added cancellation of M9
+requests after an assessment fails. It added short model-facing citation IDs
+and regression checks for unknown IDs, missing rationale references and
+invented quotations. The public API still returns canonical evidence IDs.
+The M11 verdict code was unchanged.
+The acceptance record distinguishes live observations from controlled regression
+results. Counterpart review and instructor sign-off remain human work.
+
+## Step 5 lightweight acceptance — 2026-12-04
+
+Mussa asked Codex to continue the unpublished Step 5 follow-up, preserve both
+workstreams, and limit additional live testing. Codex prepared the M3/M9 model
+dispatch and clarification fixes and the M10 structured source selection for
+Nisar's inspection. The browser acceptance reuses discoveries for comparison
+and answers clarification in the first Validate run. The verdict logic and
+public contracts are unchanged. Observed results are recorded in `STEP5.md`.
+
+## Step 5 final local browser acceptance — 2026-12-04
+
+Mussa asked Codex to continue after closing unused applications. Codex measured
+Docker, WSL and Windows memory, profiled the slow canonical-source comparison,
+and changed it from character to word-sequence matching. Codex fixed M3's
+overlong retrieval query, M10's unsupported high-demand and inexact-quotation
+handling, and local citation-reference resolution. It rebuilt only affected
+services, ran focused regression tests and a real Qwen 3B Chromium session.
+The final session passed Validate, what-if, niche Discover, history and
+comparison; the verdict remained `INSUFFICIENT_EVIDENCE` where appropriate.
+The exact observed stages, timings and remaining human gates are in `STEP5.md`.
+Codex-assisted Nisar changes were committed as `84d1055` with Nisar's configured
+GitHub identity and published in PR #28 after Nisar authentication was available.
+Mussa was requested for counterpart review. No review approval or merge is
+claimed; hosted CI and instructor checkpoint/license confirmation remain open.

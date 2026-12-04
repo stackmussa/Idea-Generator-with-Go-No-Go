@@ -24,7 +24,8 @@ const messages: Record<string, string> = {
     "The service returned an unsupported response. Please try again later.",
   invalid_credentials: "The email or password is incorrect.",
   authentication_required: "Your session has ended. Please sign in again.",
-  conflict: "An account with this email already exists.",
+  conflict:
+    "This conflicts with an existing record or newer version. Refresh and try again.",
   validation_error: "Please check the form and try again.",
   not_found: "This record could not be found.",
   forbidden: "Your account cannot access this record.",
@@ -40,6 +41,7 @@ export interface RequestOptions {
   token?: string;
   demo?: boolean;
   timeout?: number;
+  idempotencyKey?: string;
 }
 export async function request<T>(
   path: string,
@@ -66,6 +68,9 @@ export async function request<T>(
         signal: controller.signal,
         headers: {
           Accept: "application/json",
+          ...(options.idempotencyKey
+            ? { "Idempotency-Key": options.idempotencyKey }
+            : {}),
           ...(options.data !== undefined
             ? { "Content-Type": "application/json" }
             : {}),

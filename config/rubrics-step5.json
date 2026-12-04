@@ -1,0 +1,11 @@
+{
+  "version": "rubrics@step5.v1",
+  "confidence": "0 means no supported judgment; 0.5 tentative support; 1 requires strong independent direct evidence. Never treat absence of retrieved evidence as proof of absence.",
+  "demand_pain": ["No demonstrated pain", "Isolated weak pain", "Limited evidence of pain", "Repeated concrete pain", "Strong recurring pain from independent documents", "Compelling recurring pain across independent platforms"],
+  "competition": ["Strong direct competition", "Several strong direct alternatives", "Crowded with some room", "Some alternatives with visible limitations", "Few relevant alternatives in searched scope", "Strong evidence of room in a clearly bounded segment"],
+  "differentiation": ["Same user and core features as existing product", "Cosmetic distinction", "Small useful distinction", "Supported meaningful gap", "Clear important unmet need", "Strong independently supported unmet need"],
+  "feasibility": ["Does not fit the student's resources", "Major resource mismatch", "High integration/scope risk", "Plausible with trade-offs", "Fits effort/skills/compute with margin", "Small, well-supported scope with substantial margin"],
+  "risk": ["Supported legal or safety blocker", "Major unresolved privacy/platform concerns", "Material unresolved risk", "Bounded risks with plausible mitigations", "Low risk within assessed scope", "Clearly constrained low-risk scope with supported mitigations"],
+  "learning": ["No useful fit to desired learning", "Little relevant learning", "Some learning with weak demonstration value", "Useful relevant learning", "Strong skill growth and demonstrable artifact", "Excellent supported fit to stated learning and portfolio goal"],
+  "abstention": "Return null score and zero confidence if evidence does not support this dimension. Do not invent citations or fill gaps with neutral scores. Features are precomputed inputs, never model arithmetic."
+}

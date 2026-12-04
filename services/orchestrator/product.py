@@ -1,0 +1,454 @@
+"""Durable Step 5 state machine. Step 2 remains an explicit separate test/demo mode."""
+
+import asyncio
+import logging
+import os
+import re
+from datetime import UTC, datetime
+from uuid import UUID, uuid4, uuid5
+
+import httpx
+
+from shared.contracts import IdeaInput
+from shared.decision import (
+    Decision,
+    DecisionInput,
+    EvaluatedIdea,
+    EvidenceSnapshot,
+    ModelContext,
+    PersistEvaluation,
+    ProductRun,
+    RunEvent,
+    Step5Request,
+)
+from shared.evidence import IdeaCard, SearchRequest, SearchResponse
+from shared.niches import CardPage, NicheAnalysis
+from shared.grounding import select_evidence
+from services.ideation.app import IdeasInput, IdeasResult
+from services.validation.app import ValidationInput
+
+TERMINAL = {"completed", "failed", "cancelled"}
+logger = logging.getLogger("uvicorn.error.orchestrator")
+NEXT = {
+    "queued": {"retrieving", "awaiting_clarification", "cancelled", "failed"},
+    "awaiting_clarification": {"retrieving", "cancelled", "failed"},
+    "retrieving": {"ideating", "scoring", "failed", "cancelled"},
+    "ideating": {"debating", "failed", "cancelled"},
+    "debating": {"scoring", "completed", "failed", "cancelled"},
+    "scoring": {"persisting", "failed", "cancelled"},
+    "persisting": {"completed", "failed", "cancelled"},
+}
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+_RETRIEVAL_FILLER = {
+    "and", "app", "build", "create", "for", "from", "need", "needs",
+    "of", "that", "the", "this", "tool", "users", "who", "with",
+}
+
+
+def retrieval_query(idea: IdeaInput, scope: str) -> str:
+    """Keep the title and a few distinct scope terms for ranked evidence search."""
+    title_terms = set(re.findall(r"\w+", idea.title.casefold()))
+    additions: list[str] = []
+    seen = set(title_terms)
+    for word in re.findall(r"\w+", scope):
+        term = word.casefold()
+        if len(term) < 3 or term in seen or term in _RETRIEVAL_FILLER:
+            continue
+        seen.add(term)
+        additions.append(word)
+        if len(additions) == 3:
+            break
+    return (idea.title + " " + " ".join(additions)).strip()[:500]
+
+
+class ProductDependencies:
+    def __init__(self, clients: dict[str, httpx.AsyncClient]) -> None:
+        self.clients = clients
+
+    async def save(self, run: ProductRun) -> None:
+        response = await self.clients["profile"].put(
+            f"/internal/workflows/{run.run_id}", json=run.model_dump(mode="json")
+        )
+        response.raise_for_status()
+
+    async def load(self, run_id: UUID, user_id: UUID) -> ProductRun | None:
+        response = await self.clients["profile"].get(
+            f"/internal/workflows/{run_id}", params={"user_id": str(user_id)}
+        )
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+        run = ProductRun.model_validate(response.json())
+        if run.user_id != user_id or run.run_id != run_id:
+            raise ValueError("Run owner mismatch")
+        return run
+
+    async def retrieve(
+        self, query: str, profile_interests: list[str]
+    ) -> tuple[EvidenceSnapshot, list[str]]:
+        client = self.clients["knowledge"]
+        result = await client.post(
+            "/search",
+            json=SearchRequest(
+                query=query or " ".join(profile_interests) or "student project", limit=12
+            ).model_dump(mode="json"),
+        )
+        result.raise_for_status()
+        evidence = SearchResponse.model_validate(result.json())
+        real = [e for e in evidence.items if not e.synthetic]
+        required = {e.card_id for e in real}
+        cards: list[IdeaCard] = []
+        revision = ""
+        offset = 0
+        for _ in range(10):
+            response = await client.get("/cards", params={"limit": 200, "offset": offset})
+            response.raise_for_status()
+            page = CardPage.model_validate(response.json())
+            if revision and revision != page.revision:
+                raise ValueError("Corpus changed during snapshot acquisition")
+            revision = page.revision
+            cards.extend(c for c in page.items if c.id in required)
+            offset += len(page.items)
+            if required <= {c.id for c in cards} or offset >= page.total:
+                break
+        if required != {c.id for c in cards}:
+            raise ValueError("Evidence metadata could not be verified within the bounded scan")
+        limitations = []
+        if evidence.items and not real:
+            limitations.append(
+                "Only synthetic knowledge records were returned; none can support a live verdict."
+            )
+        return EvidenceSnapshot(
+            items=real, cards=cards, corpus_revision=revision, as_of=datetime.now(UTC).date()
+        ), limitations
+
+    async def niche_context(self) -> NicheAnalysis:
+        response = await self.clients["niches"].post("/analyze", json={"months": 12})
+        response.raise_for_status()
+        return NicheAnalysis.model_validate(response.json())
+
+    async def ideas(self, request: IdeasInput) -> IdeasResult:
+        response = await self.clients["ideation"].post(
+            "/discover", json=request.model_dump(mode="json")
+        )
+        response.raise_for_status()
+        return IdeasResult.model_validate(response.json())
+
+    async def assess(self, request: ValidationInput) -> DecisionInput:
+        response = await self.clients["validation"].post(
+            "/assess", json=request.model_dump(mode="json")
+        )
+        response.raise_for_status()
+        return DecisionInput.model_validate(response.json())
+
+    async def verdict(self, request: DecisionInput) -> Decision:
+        response = await self.clients["verdict"].post(
+            "/verdict", json=request.model_dump(mode="json")
+        )
+        response.raise_for_status()
+        return Decision.model_validate(response.json())
+
+    async def persist(self, request: PersistEvaluation) -> EvaluatedIdea:
+        response = await self.clients["profile"].post(
+            "/internal/evaluations", json=request.model_dump(mode="json")
+        )
+        response.raise_for_status()
+        return EvaluatedIdea.model_validate(response.json())
+
+
+class ProductRuntime:
+    def __init__(
+        self, dependencies: ProductDependencies, timeout: float = 600,
+        *, capacity: int = 2, discover_candidates: int = 2,
+    ) -> None:
+        self.deps = dependencies
+        self.timeout = timeout
+        self.capacity = capacity
+        self.discover_candidates = discover_candidates
+        self.tasks: dict[UUID, asyncio.Task[None]] = {}
+        self.start_lock = asyncio.Lock()
+
+    async def event(self, run: ProductRun, status: str, message: str) -> ProductRun:
+        if status != run.status and status not in NEXT.get(run.status, set()):
+            raise ValueError("Invalid Step 5 transition")
+        next_run = ProductRun.model_validate(
+            run.model_dump()
+            | {
+                "status": status,
+                "events": [
+                    *run.events,
+                    RunEvent(sequence=len(run.events) + 1, stage=status, message=message, at=now()),
+                ],
+                "updated_at": now(),
+            }
+        )
+        await self.deps.save(next_run)
+        return next_run
+
+    async def start(self, request: Step5Request, key: UUID | None = None) -> ProductRun:
+        async with self.start_lock:
+            return await self._start(request, key)
+
+    async def _start(self, request: Step5Request, key: UUID | None = None) -> ProductRun:
+        run_id = uuid5(request.profile.user_id, str(key)) if key else uuid4()
+        existing = await self.deps.load(run_id, request.profile.user_id) if key else None
+        if existing:
+            if existing.request != request:
+                raise ValueError("Idempotency key was reused with a different request")
+            return existing
+        if len(self.tasks) >= self.capacity:
+            raise RuntimeError("Workflow capacity is full")
+        run = ProductRun(
+            run_id=run_id,
+            user_id=request.profile.user_id,
+            kind=request.kind,
+            status="queued",
+            request=request,
+            created_at=now(),
+            updated_at=now(),
+        )
+        await self.deps.save(run)
+        if (
+            request.kind != "discover"
+            and request.idea
+            and len(request.idea.text.split()) < 8
+            and not request.clarification
+        ):
+            run.question = "Who is the first user, what concrete outcome is in scope, and which integrations/data are required? These details affect effort and risk."
+            return await self.event(
+                run,
+                "awaiting_clarification",
+                "More scope detail is needed before effort/risk assessment.",
+            )
+        self.launch(run)
+        return run
+
+    def launch(self, run: ProductRun) -> None:
+        task = asyncio.create_task(self.execute(run))
+        self.tasks[run.run_id] = task
+        task.add_done_callback(lambda done: self.tasks.pop(run.run_id, None))
+
+    async def answer(self, run_id: UUID, user_id: UUID, text: str) -> ProductRun:
+        async with self.start_lock:
+            run = await self.deps.load(run_id, user_id)
+            if not run or run.status != "awaiting_clarification":
+                raise ValueError("Run is not awaiting clarification")
+            if not 8 <= len(text.split()) <= 300:
+                raise ValueError("Provide 8–300 words of result-changing scope detail")
+            if len(self.tasks) >= self.capacity:
+                raise RuntimeError("Workflow capacity is full")
+            run.request.clarification = text
+            run.question = None
+            run = await self.event(
+                run, "retrieving", "Clarification received; retrieving evidence."
+            )
+            self.launch(run)
+            return run
+
+    async def cancel(self, run_id: UUID, user_id: UUID) -> ProductRun | None:
+        async with self.start_lock:
+            return await self._cancel(run_id, user_id)
+
+    async def _cancel(self, run_id: UUID, user_id: UUID) -> ProductRun | None:
+        run = await self.deps.load(run_id, user_id)
+        if run is None or run.status in TERMINAL:
+            return run
+        task = self.tasks.get(run_id)
+        if task:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        latest = await self.deps.load(run_id, user_id)
+        if latest is not None and latest.status in TERMINAL:
+            return latest
+        return await self.event(
+            latest or run, "cancelled", "Cancelled by the owner; no fabricated result."
+        )
+
+    async def get(self, run_id: UUID, user_id: UUID) -> ProductRun | None:
+        async with self.start_lock:
+            return await self._get(run_id, user_id)
+
+    async def _get(self, run_id: UUID, user_id: UUID) -> ProductRun | None:
+        run = await self.deps.load(run_id, user_id)
+        if (
+            run
+            and run.status not in TERMINAL | {"awaiting_clarification"}
+            and run_id not in self.tasks
+        ):
+            # A worker can finish while the storage read is in flight. Its task
+            # disappears only after the terminal event is saved; read again before
+            # labeling the durable run as interrupted by a restart.
+            latest = await self.deps.load(run_id, user_id)
+            if latest is None or latest.status in TERMINAL | {"awaiting_clarification"}:
+                return latest
+            run = latest
+            run.error = "runtime_restarted"
+            return await self.event(run, "failed", "Runtime restarted; safely start a new run.")
+        return run
+
+    async def execute(self, run: ProductRun) -> None:
+        try:
+            async with asyncio.timeout(self.timeout):
+                request = run.request
+                if run.status != "retrieving":
+                    run = await self.event(
+                        run,
+                        "retrieving",
+                        "Reading stored real evidence; paid/deep search is disabled.",
+                    )
+                idea = request.idea.model_copy() if request.idea else None
+                if idea is not None and request.clarification:
+                    idea.text += "\nClarified scope: " + request.clarification
+                query = request.query or (
+                    retrieval_query(idea, request.clarification or idea.text)
+                    if idea else " ".join(request.profile.interests)
+                )
+                snapshot, notes = await self.deps.retrieve(query, request.profile.interests)
+                run.discarded.extend(notes)
+                candidates: list[IdeaInput] = []
+                objections: dict[str, list[object]] = {}
+                if request.kind == "discover":
+                    run = await self.event(
+                        run, "ideating", "Ideator is using the verified evidence snapshot."
+                    )
+                    niche = await self.deps.niche_context()
+                    run.discarded.extend(niche.limitations[:3])
+                    context = ModelContext(
+                        profile=request.profile,
+                        idea=IdeaInput(
+                            title="Discovery request",
+                            text=request.query or "Explore profile interests",
+                        ),
+                        evidence=select_evidence(snapshot.items, snapshot.cards),
+                        features={
+                            "classified_cards": float(niche.classified_cards),
+                            "observed_gaps": float(sum(len(n.gaps) for n in niche.niches)),
+                            "trend_assessed": float(
+                                any(n.trend.label != "insufficient_data" for n in niche.niches)
+                            ),
+                        },
+                    )
+                    generated = await self.deps.ideas(
+                        IdeasInput(context=context, candidates=self.discover_candidates)
+                    )
+                    run = await self.event(
+                        run,
+                        "debating",
+                        f"Bounded Ideator/Gap Analyst/Skeptic debate completed in at most {generated.rounds} rounds per candidate.",
+                    )
+                    candidates = [c.idea() for c in generated.candidates]
+                    objections = {
+                        key: list(value) for key, value in generated.candidate_objections.items()
+                    }
+                    run.discarded.extend(generated.discarded)
+                    if not candidates:
+                        await self.event(
+                            run,
+                            "completed",
+                            "No evidence-supported candidates survived; no recommendations invented.",
+                        )
+                        return
+                else:
+                    assert idea is not None
+                    candidates = [idea]
+                run = await self.event(
+                    run,
+                    "scoring",
+                    "Four validation agents are assessing six dimensions; M10 serializes local model inference.",
+                )
+                pending = []
+                for idea in candidates:
+                    assessed = await self.deps.assess(
+                        ValidationInput(idea=idea, profile=request.profile, evidence=snapshot)
+                    )
+                    logger.info("M9 assessment received for run %s", run.run_id)
+                    from shared.decision import Objection
+
+                    assessed.objections = [
+                        Objection.model_validate(o) for o in objections.get(idea.title, [])
+                    ]
+                    logger.info("Requesting M11 verdict for run %s", run.run_id)
+                    decision = await self.deps.verdict(assessed)
+                    logger.info("M11 verdict received for run %s", run.run_id)
+                    pending.append((idea, assessed, decision))
+                run = await self.event(
+                    run, "persisting", "Persisting immutable idea/evaluation snapshots in M2."
+                )
+                for idea, assessed, decision in pending:
+                    result = await self.deps.persist(
+                        PersistEvaluation(
+                            user_id=run.user_id,
+                            run_id=run.run_id,
+                            idea=idea,
+                            idea_id=request.idea_id if request.kind != "discover" else None,
+                            baseline_version=request.baseline_version,
+                            append_version=request.kind == "whatif",
+                            snapshot=assessed,
+                            decision=decision,
+                        )
+                    )
+                    run.results.append(result)
+                order: dict[str, int] = {
+                    "GO": 0,
+                    "PIVOT": 1,
+                    "NO-GO": 2,
+                    "INSUFFICIENT_EVIDENCE": 3,
+                }
+                run.results.sort(
+                    key=lambda result: (
+                        order[result.decision.verdict],
+                        -(result.decision.score or 0),
+                        result.title.casefold(),
+                        str(result.idea_id),
+                    )
+                )
+                await self.event(
+                    run,
+                    "completed",
+                    "Actual stored results are ready; insufficient evidence is never replaced with a guess.",
+                )
+        except asyncio.CancelledError:
+            raise
+        except (TimeoutError, httpx.HTTPError, ValueError, AssertionError) as error:
+            upstream = "local"
+            if isinstance(error, httpx.HTTPError):
+                try:
+                    upstream = error.request.url.path
+                except RuntimeError:
+                    upstream = "unavailable"
+            logger.warning(
+                "Step 5 run %s failed at %s: %s upstream=%s",
+                run.run_id, run.status, type(error).__name__, upstream,
+            )
+            run.error = "model_or_dependency_unavailable"
+            try:
+                await self.event(
+                    run,
+                    "failed",
+                    "Technical failure: check model/service readiness. No substitute scores or results were created.",
+                )
+            except (httpx.HTTPError, ValueError):
+                pass
+
+    async def close(self) -> None:
+        tasks = list(self.tasks.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+def service_origins() -> dict[str, str]:
+    return {
+        "profile": os.getenv("PROFILE_SERVICE_URL", "http://profile:8000"),
+        "knowledge": os.getenv("KNOWLEDGE_SERVICE_URL", "http://knowledge-live:8000"),
+        "niches": os.getenv("NICHE_SERVICE_URL", "http://niche-analyst:8000"),
+        "ideation": os.getenv("IDEATION_SERVICE_URL", "http://ideation:8000"),
+        "validation": os.getenv("VALIDATION_SERVICE_URL", "http://validation-agents:8000"),
+        "verdict": os.getenv("VERDICT_SERVICE_URL", "http://verdict-engine:8000"),
+        "scorer": os.getenv("SCORER_SERVICE_URL", "http://scorer:8000"),
+    }

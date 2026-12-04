@@ -19,6 +19,7 @@ class DiscoverRequest(Contract):
 
 class ValidateRequest(Contract):
     idea: IdeaInput
+    idea_id: UUID | None = None
 
 
 class WorkflowInput(Contract):

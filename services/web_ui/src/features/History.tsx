@@ -17,6 +17,7 @@ import {
   formatDate,
 } from "../components/ui";
 import { ScoreBars } from "./Verdict";
+import { EvaluationHistory, LiveCompare } from "./LiveWorkflow";
 
 export function HistoryPage() {
   const { demo, ideas, loadIdeas, call } = useWorkspace();
@@ -98,10 +99,11 @@ export function HistoryPage() {
       <PageHeading
         eyebrow="A notebook that keeps its context"
         title="Ideas & history"
-        description="Your saved drafts and append-only text versions. Verdict history will connect separately."
+        description="Your saved drafts, append-only text versions and stored evaluations."
       >
         <Status state={demo ? "demo" : error ? "unavailable" : "connected"} />
       </PageHeading>
+      {!demo && <EvaluationHistory />}
       <Panel className="filter-panel">
         <label className="search-field">
           <Icon name="search" />
@@ -256,6 +258,10 @@ export function HistoryPage() {
   );
 }
 export function ComparePage() {
+  const { demo } = useWorkspace();
+  return demo ? <ComparePreview /> : <LiveCompare />;
+}
+function ComparePreview() {
   const { demo, setDemo, ideas, loadIdeas, call } = useWorkspace();
   const [first, setFirst] = useState("");
   const [second, setSecond] = useState("");

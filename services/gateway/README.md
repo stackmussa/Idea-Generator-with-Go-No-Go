@@ -45,3 +45,18 @@ Tests and real dependency/restart verification are in services/profile/README.md
 No Discover/Validate workflow is mocked: those routes wait for Nisar and joint
 integration. These feature branches depend on the accepted shared contracts;
 main remains unchanged until the normal PR review/merge workflow is completed.
+
+## Evidence search (user-authorized Step 4 revision)
+
+POST `/evidence/search` authenticates the bearer session/profile through M2,
+then sends canonical SearchRequest to internal M6 `/search`. Only X-Request-ID
+is forwarded to M6; browser credentials and caller-provided upstream URLs are
+never forwarded. SearchResponse is validated, bounded by the requested limit,
+and failures/redirects return safe dependency errors. Query is 1–500 characters;
+source/niche/since filters are optional and limit is 1–20. Excerpts preserve
+exact card/chunk IDs, quote, source, URL, retrieval timestamp and synthetic flag.
+
+`KNOWLEDGE_SERVICE_URL` is a server-only service origin. The evidence overlay
+sets it to `http://knowledge-live:8000`; the Step 2 default targets the existing
+basic knowledge-base service and may return marked synthetic results. No M6
+port is exposed. Use the evidence overlay for real-corpus UI verification.
