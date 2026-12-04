@@ -1,7 +1,9 @@
 """Durable Step 5 state machine. Step 2 remains an explicit separate test/demo mode."""
 
 import asyncio
+import logging
 import os
+import re
 from datetime import UTC, datetime
 from uuid import UUID, uuid4, uuid5
 
@@ -26,6 +28,7 @@ from services.ideation.app import IdeasInput, IdeasResult
 from services.validation.app import ValidationInput
 
 TERMINAL = {"completed", "failed", "cancelled"}
+logger = logging.getLogger("uvicorn.error.orchestrator")
 NEXT = {
     "queued": {"retrieving", "awaiting_clarification", "cancelled", "failed"},
     "awaiting_clarification": {"retrieving", "cancelled", "failed"},
@@ -39,6 +42,28 @@ NEXT = {
 
 def now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+_RETRIEVAL_FILLER = {
+    "and", "app", "build", "create", "for", "from", "need", "needs",
+    "of", "that", "the", "this", "tool", "users", "who", "with",
+}
+
+
+def retrieval_query(idea: IdeaInput, scope: str) -> str:
+    """Keep the title and a few distinct scope terms for ranked evidence search."""
+    title_terms = set(re.findall(r"\w+", idea.title.casefold()))
+    additions: list[str] = []
+    seen = set(title_terms)
+    for word in re.findall(r"\w+", scope):
+        term = word.casefold()
+        if len(term) < 3 or term in seen or term in _RETRIEVAL_FILLER:
+            continue
+        seen.add(term)
+        additions.append(word)
+        if len(additions) == 3:
+            break
+    return (idea.title + " " + " ".join(additions)).strip()[:500]
 
 
 class ProductDependencies:
@@ -137,9 +162,14 @@ class ProductDependencies:
 
 
 class ProductRuntime:
-    def __init__(self, dependencies: ProductDependencies, timeout: float = 600) -> None:
+    def __init__(
+        self, dependencies: ProductDependencies, timeout: float = 600,
+        *, capacity: int = 2, discover_candidates: int = 2,
+    ) -> None:
         self.deps = dependencies
         self.timeout = timeout
+        self.capacity = capacity
+        self.discover_candidates = discover_candidates
         self.tasks: dict[UUID, asyncio.Task[None]] = {}
         self.start_lock = asyncio.Lock()
 
@@ -171,8 +201,8 @@ class ProductRuntime:
             if existing.request != request:
                 raise ValueError("Idempotency key was reused with a different request")
             return existing
-        if len(self.tasks) >= 2:
-            raise RuntimeError("Two runs are already in flight")
+        if len(self.tasks) >= self.capacity:
+            raise RuntimeError("Workflow capacity is full")
         run = ProductRun(
             run_id=run_id,
             user_id=request.profile.user_id,
@@ -210,8 +240,8 @@ class ProductRuntime:
                 raise ValueError("Run is not awaiting clarification")
             if not 8 <= len(text.split()) <= 300:
                 raise ValueError("Provide 8–300 words of result-changing scope detail")
-            if len(self.tasks) >= 2:
-                raise RuntimeError("Two runs are already in flight")
+            if len(self.tasks) >= self.capacity:
+                raise RuntimeError("Workflow capacity is full")
             run.request.clarification = text
             run.question = None
             run = await self.event(
@@ -271,10 +301,12 @@ class ProductRuntime:
                         "retrieving",
                         "Reading stored real evidence; paid/deep search is disabled.",
                     )
+                idea = request.idea.model_copy() if request.idea else None
+                if idea is not None and request.clarification:
+                    idea.text += "\nClarified scope: " + request.clarification
                 query = request.query or (
-                    (request.idea.title + " " + " ".join(request.idea.text.split()[:12]))[:500]
-                    if request.idea
-                    else " ".join(request.profile.interests)
+                    retrieval_query(idea, request.clarification or idea.text)
+                    if idea else " ".join(request.profile.interests)
                 )
                 snapshot, notes = await self.deps.retrieve(query, request.profile.interests)
                 run.discarded.extend(notes)
@@ -301,7 +333,9 @@ class ProductRuntime:
                             ),
                         },
                     )
-                    generated = await self.deps.ideas(IdeasInput(context=context, candidates=2))
+                    generated = await self.deps.ideas(
+                        IdeasInput(context=context, candidates=self.discover_candidates)
+                    )
                     run = await self.event(
                         run,
                         "debating",
@@ -320,10 +354,7 @@ class ProductRuntime:
                         )
                         return
                 else:
-                    assert request.idea is not None
-                    idea = request.idea.model_copy()
-                    if request.clarification:
-                        idea.text += "\nClarified scope: " + request.clarification
+                    assert idea is not None
                     candidates = [idea]
                 run = await self.event(
                     run,
@@ -335,12 +366,15 @@ class ProductRuntime:
                     assessed = await self.deps.assess(
                         ValidationInput(idea=idea, profile=request.profile, evidence=snapshot)
                     )
+                    logger.info("M9 assessment received for run %s", run.run_id)
                     from shared.decision import Objection
 
                     assessed.objections = [
                         Objection.model_validate(o) for o in objections.get(idea.title, [])
                     ]
+                    logger.info("Requesting M11 verdict for run %s", run.run_id)
                     decision = await self.deps.verdict(assessed)
+                    logger.info("M11 verdict received for run %s", run.run_id)
                     pending.append((idea, assessed, decision))
                 run = await self.event(
                     run, "persisting", "Persisting immutable idea/evaluation snapshots in M2."
@@ -380,7 +414,17 @@ class ProductRuntime:
                 )
         except asyncio.CancelledError:
             raise
-        except (TimeoutError, httpx.HTTPError, ValueError, AssertionError):
+        except (TimeoutError, httpx.HTTPError, ValueError, AssertionError) as error:
+            upstream = "local"
+            if isinstance(error, httpx.HTTPError):
+                try:
+                    upstream = error.request.url.path
+                except RuntimeError:
+                    upstream = "unavailable"
+            logger.warning(
+                "Step 5 run %s failed at %s: %s upstream=%s",
+                run.run_id, run.status, type(error).__name__, upstream,
+            )
             run.error = "model_or_dependency_unavailable"
             try:
                 await self.event(

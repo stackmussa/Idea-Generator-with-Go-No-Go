@@ -50,14 +50,20 @@ def create_product_app(dependencies: ProductDependencies | None = None) -> FastA
                     clients[name] = await stack.enter_async_context(
                         httpx.AsyncClient(
                             base_url=origin,
-                            timeout=300 if name in {"validation", "ideation"} else 30,
+                            # Six real CPU-bound scores are serialized by M9;
+                            # their combined duration can exceed 300 seconds.
+                            # Keep this below the 600-second workflow budget.
+                            timeout=480 if name == "validation" else 300 if name == "ideation" else 30,
                             follow_redirects=False,
                             trust_env=False,
                             headers={"X-Workflow-Token": token} if name == "profile" else {},
                         )
                     )
                 deps = ProductDependencies(clients)
-            runtime = ProductRuntime(deps)
+            local = os.getenv("STEP5_MODEL_PROVIDER", "ollama") == "ollama"
+            runtime = ProductRuntime(
+                deps, capacity=1 if local else 2, discover_candidates=1 if local else 2,
+            )
             app.state.runtime = runtime
             app.state.dependencies = deps
             yield

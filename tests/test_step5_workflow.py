@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from services.ideation.app import IdeasInput, brainstorm
-from services.orchestrator.product import ProductDependencies, ProductRuntime
+from services.orchestrator.product import ProductDependencies, ProductRuntime, retrieval_query
 from services.validation.app import ValidationInput, assess
 from services.verdict_engine.engine import decide
 from shared.decision import (
@@ -31,6 +31,7 @@ class MemoryDependencies(ProductDependencies):
         self.records: dict[UUID, ProductRun] = {}
         self.input = decision_input()
         self.fail = False
+        self.query = ""
 
     async def save(self, run: ProductRun) -> None:
         self.records[run.run_id] = run.model_copy(deep=True)
@@ -42,6 +43,7 @@ class MemoryDependencies(ProductDependencies):
     async def retrieve(
         self, query: str, profile_interests: list[str]
     ) -> tuple[EvidenceSnapshot, list[str]]:
+        self.query = query
         if self.fail:
             raise httpx.ConnectError("Controlled dependency failure")
         return self.input.evidence, []
@@ -119,6 +121,7 @@ def test_clarification_resume_cancel_and_restart() -> None:
         )
         await runtime.tasks[result.run_id]
         assert deps.records[result.run_id].status == "completed"
+        assert "Students offline schedules" in deps.query
         cancelled = await runtime.start(request)
         assert (await runtime.cancel(cancelled.run_id, cancelled.user_id)).status == "cancelled"  # type: ignore[union-attr]
         stranded = ProductRun(
@@ -135,6 +138,16 @@ def test_clarification_resume_cancel_and_restart() -> None:
         assert recovered and recovered.status == "failed" and recovered.error == "runtime_restarted"
 
     asyncio.run(run())
+
+
+def test_retrieval_query_does_not_repeat_title_in_clarification() -> None:
+    idea = decision_input().idea.model_copy(
+        update={"title": "On-device iPhone dictation keyboard"}
+    )
+    assert retrieval_query(
+        idea,
+        "Build an iPhone dictation keyboard that cleans up dictated text on-device for users",
+    ) == "On-device iPhone dictation keyboard cleans dictated text"
 
 
 def test_technical_failure_never_completes_with_fake_results() -> None:
@@ -231,6 +244,41 @@ def test_four_agents_six_dimensions_and_no_mock_acceptance() -> None:
     asyncio.run(run())
 
 
+def test_validation_failure_cancels_remaining_model_requests() -> None:
+    data = decision_input()
+
+    async def run() -> None:
+        started = 0
+        cancelled = 0
+        agents_ready = asyncio.Event()
+        parked = asyncio.Event()
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal started, cancelled
+            started += 1
+            if started == 4:
+                agents_ready.set()
+            if b'"dimension":"demand_pain"' in request.content:
+                await agents_ready.wait()
+                return httpx.Response(503)
+            try:
+                await parked.wait()
+            except asyncio.CancelledError:
+                cancelled += 1
+                raise
+            return httpx.Response(200)
+
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), base_url="http://fixture"
+        ) as client:
+            body = ValidationInput(profile=data.profile, idea=data.idea, evidence=data.evidence)
+            with pytest.raises(httpx.HTTPStatusError):
+                await asyncio.wait_for(assess(body, client), timeout=2)
+        assert cancelled == 3
+
+    asyncio.run(run())
+
+
 def test_duplicate_documents_and_platform_diversity() -> None:
     data = decision_input()
     copy = data.evidence.cards[0].model_copy(
@@ -242,6 +290,21 @@ def test_duplicate_documents_and_platform_diversity() -> None:
     assert all(
         e.quote == next(c.text for c in data.evidence.cards if c.id == e.card_id) for e in selected
     )
+
+
+def test_scoring_keeps_relevant_retrieval_order_before_platform_diversity() -> None:
+    data = decision_input()
+    items = data.evidence.items
+    # The third, lower-ranked platform can be unrelated to the idea. M9 must
+    # retain the two highest-ranked independent documents from one platform.
+    same_platform = items[1].model_copy(
+        update={"source": items[0].source, "card_id": data.evidence.cards[1].id}
+    )
+    selected = select_evidence(
+        [items[0], same_platform, items[2]], data.evidence.cards, 2,
+        prefer_diversity=False,
+    )
+    assert [item.evidence_id for item in selected] == [items[0].evidence_id, items[1].evidence_id]
 
 
 def test_bounded_debate_and_unsupported_objection_ignored() -> None:

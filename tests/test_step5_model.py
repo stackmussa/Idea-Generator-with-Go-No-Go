@@ -134,6 +134,41 @@ def test_two_invalid_outputs_fail_without_scores() -> None:
         assert "score" not in response.json()
 
 
+@pytest.mark.parametrize("task", ["ideator", "gap_analyst", "skeptic"])
+def test_generation_requires_the_task_schema_and_keeps_quote_validation(task: str) -> None:
+    body = request()
+    item = body.evidence[0]
+    candidate = {
+        "title": "Campus planner",
+        "target_users": "University students",
+        "problem": item.quote,
+        "solution": "A planner with offline export.",
+        "differentiation": "Works without an account.",
+        "assumptions": "Students control their files.",
+        "evidence_ids": [item.evidence_id],
+    }
+    if task == "skeptic":
+        invalid = {"candidate": candidate, "objection": None}
+        valid = {"candidate": None, "objection": None}
+    else:
+        invalid = {
+            "candidate": candidate | {"problem": "Invented problem statement"},
+            "objection": None,
+        }
+        valid = {"candidate": candidate, "objection": None}
+    provider = ControlledProvider([json.dumps(invalid), json.dumps(valid)])
+    with TestClient(create_base_app(provider)) as client:
+        response = client.post(
+            "/generate",
+            json={
+                "task": task,
+                "context": body.model_dump(mode="json", exclude={"dimension", "rubric_version"}),
+            },
+        )
+        assert response.status_code == 200 and provider.calls == 2
+        assert response.json()["candidate"] == valid["candidate"]
+
+
 def test_offline_and_missing_evidence_are_distinct() -> None:
     with TestClient(create_base_app()) as client:
         assert client.get("/ready").status_code == 503
