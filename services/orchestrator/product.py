@@ -10,6 +10,7 @@ from uuid import UUID, uuid4, uuid5
 import httpx
 
 from shared.contracts import IdeaInput
+from shared.agentops import BudgetReport, TraceEntry
 from shared.decision import (
     BudgetApproval,
     Decision,
@@ -243,6 +244,12 @@ class ProductRuntime:
             request=request,
             created_at=now(),
             updated_at=now(),
+            usage=BudgetReport(
+                token_limit=int(os.getenv("M12_TOKEN_BUDGET", "6000")),
+                tool_call_limit=int(os.getenv("M12_TOOL_CALL_BUDGET", "30")),
+                step_limit=int(os.getenv("M12_STEP_BUDGET", "15")),
+                cost_limit_usd=float(os.getenv("M12_COST_BUDGET_USD", "0.05")),
+            ),
         )
         await self.deps.save(run)
         estimate = (5376 if request.kind == "discover" else 3072, 25, 12,
@@ -366,6 +373,31 @@ class ProductRuntime:
     async def execute(self, run: ProductRun) -> None:
         try:
             async with asyncio.timeout(self.timeout):
+                async def call(agent: str, operation, *, model: bool = False):
+                    if (run.usage.tool_calls >= run.usage.tool_call_limit
+                            or run.usage.steps >= run.usage.step_limit):
+                        raise ValueError("Runtime tool or step budget exhausted")
+                    run.usage.tool_calls += 1
+                    run.usage.steps += 1
+                    started = datetime.now(UTC)
+                    run.trace.append(TraceEntry(sequence=len(run.trace) + 1, agent=agent,
+                        kind="model_call" if model else "tool_call", status="running", at=started))
+                    await self.deps.save(run)
+                    try:
+                        result = await operation()
+                    except Exception as error:
+                        run.trace.append(TraceEntry(sequence=len(run.trace) + 1, agent=agent,
+                            kind="failure", status="failed", at=datetime.now(UTC),
+                            latency_ms=round((datetime.now(UTC) - started).total_seconds() * 1000),
+                            error=type(error).__name__))
+                        await self.deps.save(run)
+                        raise
+                    run.trace.append(TraceEntry(sequence=len(run.trace) + 1, agent=agent,
+                        kind="complete", status="completed", at=datetime.now(UTC),
+                        latency_ms=round((datetime.now(UTC) - started).total_seconds() * 1000)))
+                    await self.deps.save(run)
+                    return result
+
                 request = run.request
                 if run.status != "retrieving":
                     run = await self.event(
@@ -380,7 +412,7 @@ class ProductRuntime:
                     retrieval_query(idea, request.clarification or idea.text)
                     if idea else " ".join(request.profile.interests)
                 )
-                snapshot, notes = await self.deps.retrieve(query, request.profile.interests)
+                snapshot, notes = await call("M6 retrieval", lambda: self.deps.retrieve(query, request.profile.interests))
                 run.discarded.extend(notes)
                 candidates: list[IdeaInput] = []
                 objections: dict[str, list[object]] = {}
@@ -388,7 +420,7 @@ class ProductRuntime:
                     run = await self.event(
                         run, "ideating", "Ideator is using the verified evidence snapshot."
                     )
-                    niche = await self.deps.niche_context()
+                    niche = await call("M7 niches", self.deps.niche_context)
                     run.discarded.extend(niche.limitations[:3])
                     context = ModelContext(
                         profile=request.profile,
@@ -405,9 +437,8 @@ class ProductRuntime:
                             ),
                         },
                     )
-                    generated = await self.deps.ideas(
-                        IdeasInput(context=context, candidates=self.discover_candidates)
-                    )
+                    generated = await call("M8 ideation", lambda: self.deps.ideas(
+                        IdeasInput(context=context, candidates=self.discover_candidates)))
                     run = await self.event(
                         run,
                         "debating",
@@ -435,23 +466,22 @@ class ProductRuntime:
                 )
                 pending = []
                 for idea in candidates:
-                    assessed = await self.deps.assess(
-                        ValidationInput(idea=idea, profile=request.profile, evidence=snapshot)
-                    )
+                    assessed = await call("M9 validation and M10 scoring", lambda: self.deps.assess(
+                        ValidationInput(idea=idea, profile=request.profile, evidence=snapshot)))
                     logger.info("M9 assessment received for run %s", run.run_id)
                     from shared.decision import Objection
 
                     proposed = [Objection.model_validate(o) for o in objections.get(idea.title, [])]
-                    assessed.objections = await self.deps.check_objections(proposed, snapshot)
+                    assessed.objections = await call("M12 critic", lambda: self.deps.check_objections(proposed, snapshot))
                     logger.info("Requesting M11 verdict for run %s", run.run_id)
-                    decision = await self.deps.verdict(assessed)
+                    decision = await call("M11 verdict", lambda: self.deps.verdict(assessed))
                     logger.info("M11 verdict received for run %s", run.run_id)
                     pending.append((idea, assessed, decision))
                 run = await self.event(
                     run, "persisting", "Persisting immutable idea/evaluation snapshots in M2."
                 )
                 for idea, assessed, decision in pending:
-                    result = await self.deps.persist(
+                    result = await call("M2 persistence", lambda: self.deps.persist(
                         PersistEvaluation(
                             user_id=run.user_id,
                             run_id=run.run_id,
@@ -461,8 +491,7 @@ class ProductRuntime:
                             append_version=request.kind == "whatif",
                             snapshot=assessed,
                             decision=decision,
-                        )
-                    )
+                        )))
                     run.results.append(result)
                 order: dict[str, int] = {
                     "GO": 0,

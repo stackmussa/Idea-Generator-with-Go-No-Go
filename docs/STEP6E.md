@@ -26,6 +26,8 @@ The `challenge_id` must be stable across client retries. A rejected or insuffici
 
 **Remaining blocker:** these estimates are admission checks, not measured per-call token/cost counters. The current M9/M10 response contracts do not return complete usage to M3. A model request could exceed the estimate. Strict live per-run token/cost accounting and in-flight budget stops therefore remain unverified. The existing M5 hosted fallback has its separate call cap and quota controls. This limit must be resolved before claiming full budget enforcement or production acceptance.
 
+Step 6F added durable run traces and top-level tool/step counts. It did not remove this token/cost blocker. See `STEP6F.md`.
+
 ## Focused verification
 
 `python -m pytest -q tests/test_step6e_critic.py tests/test_verdict_engine.py` → **32 passed**, one Starlette TestClient deprecation warning. `python -m pytest -q tests/test_step5_workflow.py` → **11 passed**. Controlled checks cover exact supported and unsupported claims, canonical snapshot tampering, an instruction-bearing canonical source, internal token protection, accepted objection recalculation through M11, owner-only challenge with idempotent durable record, completed-run immutability, approval/decline and wrong-owner/repeated approvals. No live model, hosted API, Docker or browser run was made for Step 6E.

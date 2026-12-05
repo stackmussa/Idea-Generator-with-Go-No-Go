@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field, model_validator
 
 from shared.contracts import Contract, IdeaInput, StudentProfileResponse
+from shared.agentops import BudgetReport, TraceEntry
 from shared.evidence import EvidenceItem, IdeaCard
 from shared.scoring import Dimension, DimensionScore
 
@@ -310,6 +311,9 @@ class ProductRun(Contract):
     error: str | None = None
     budget_approval: BudgetApproval | None = None
     challenges: list[ChallengeRecord] = Field(default_factory=list, max_length=20)
+    trace: list[TraceEntry] = Field(default_factory=list, max_length=200)
+    usage: BudgetReport = Field(default_factory=lambda: BudgetReport(
+        token_limit=6000, tool_call_limit=30, step_limit=15, cost_limit_usd=0.05))
     created_at: str
     updated_at: str
 
