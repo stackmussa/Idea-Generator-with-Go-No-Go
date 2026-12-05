@@ -555,3 +555,11 @@ Codex-assisted Nisar changes were committed as `84d1055` with Nisar's configured
 GitHub identity and published in PR #28 after Nisar authentication was available.
 Mussa was requested for counterpart review. No review approval or merge is
 claimed; hosted CI and instructor checkpoint/license confirmation remain open.
+
+## Step 6A through 6E publication, 6 December 2026
+
+Codex prepared the evidence-first candidate and teacher review tools, assisted with preliminary training source, and implemented the M10 fallback, M12 checks, workflow changes and M1 routes. For publication Codex separated those changes from Step 5, moved embedded private inputs out of public source and recorded the preliminary results. The original working copy retains its local inputs.
+
+Nisar owns the pipeline and backend. Mussa owns the gateway and contributed the preliminary run on the authenticated Kaggle account. The GitHub publishing accounts identify responsibility for each submission. Individual human code authorship was not established for these previously uncommitted changes. No human review, final training result or acceptance is implied.
+
+See the [dataset notes](../jobs/training/README.md), [preliminary results](STEP6C.md), [fallback verification](STEP6D.md) and [Critic limits](STEP6E.md). The publication pass did not rerun tests, request hosted inference or operate the final training session.
