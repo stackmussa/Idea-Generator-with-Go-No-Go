@@ -14,6 +14,7 @@ from shared.api import error_response
 from shared.contracts import Contract, IdeaInput, IdeaVersionResponse
 from shared.decision import EvaluatedIdea, ProductRun, Step5Request
 from shared.critic import ChallengeRequest, ChallengeResult
+from shared.agentops import MetricReport, TraceReport, metrics, report
 from shared.workflow import RunAccepted
 
 router = APIRouter()
@@ -180,6 +181,22 @@ async def events(
             "terminal": run.status in {"completed", "failed", "cancelled"},
         }
     )
+
+
+@router.get("/runs/{run_id}/trace", response_model=TraceReport)
+async def trace(run_id: UUID, request: Request) -> Response:
+    response = await owned_run(request, run_id)
+    if response.status_code != 200:
+        return response
+    return JSONResponse(report(ProductRun.model_validate_json(response.body)).model_dump(mode="json"))
+
+
+@router.get("/runs/{run_id}/metrics", response_model=MetricReport)
+async def run_metrics(run_id: UUID, request: Request) -> Response:
+    response = await owned_run(request, run_id)
+    if response.status_code != 200:
+        return response
+    return JSONResponse(metrics(ProductRun.model_validate_json(response.body)).model_dump(mode="json"))
 
 
 @router.get("/evaluations", response_model=list[EvaluatedIdea])
