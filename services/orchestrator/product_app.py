@@ -18,6 +18,7 @@ from services.scorer.provider import (
     MODEL, MODEL_CONTRACT, PARAMETERS, Q8_ARCHITECTURE, Q8_DIGEST, Q8_QUANTIZATION,
     Q8_SIZE, Q8_TAG, REVISION,
 )
+from services.scorer.ollama import TRIAL
 
 
 class Answer(Contract):
@@ -95,19 +96,19 @@ def create_product_app(dependencies: ProductDependencies | None = None) -> FastA
             digest = metadata.get("digest")
             q8 = (
                 metadata.get("provider") == "ollama"
-                and metadata.get("tag") == Q8_TAG
+                and metadata.get("tag") == (TRIAL["tag"] if os.getenv("STEP5_MODEL_VARIANT", "base") == "trial" else Q8_TAG)
                 and metadata.get("quantization") == Q8_QUANTIZATION
                 and metadata.get("dtype") == "int8"
-                and digest == Q8_DIGEST
+                and digest == (TRIAL["digest"] if os.getenv("STEP5_MODEL_VARIANT", "base") == "trial" else Q8_DIGEST)
                 and metadata.get("architecture") == Q8_ARCHITECTURE
-                and metadata.get("size_bytes") == Q8_SIZE
+                and metadata.get("size_bytes") == (TRIAL["size_bytes"] if os.getenv("STEP5_MODEL_VARIANT", "base") == "trial" else Q8_SIZE)
                 and metadata.get("revision") == f"ollama:{digest}"
             )
             if (
                 metadata.get("contract") != MODEL_CONTRACT
                 or metadata.get("status") != "ready"
                 or metadata.get("loaded") is not True
-                or metadata.get("fine_tuned") is not False
+                or metadata.get("fine_tuned") is not (os.getenv("STEP5_MODEL_VARIANT", "base") == "trial")
                 or metadata.get("model") != MODEL
                 or metadata.get("parameter_count") != PARAMETERS
                 or not ((expected == "bf16" and bf16) or (expected == "ollama" and q8))

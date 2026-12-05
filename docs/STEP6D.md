@@ -1,0 +1,28 @@
+# Step 6D — model integration and hosted fallback (2026-12-05)
+
+## Actual comparison and output diagnosis
+
+Kaggle [saved notebook version 2](https://www.kaggle.com/code/mussaraza/scd-step-6c-preliminary-qwen2-5-3b-qlora/output?scriptVersionId=378467331) compared 12 held-out examples using **AI-proposed, unconfirmed references**. Base output parsed as JSON on 11/12; fine-tuned output parsed on 7/12. Their numerical subsets differed: base 6 pairs at MAE 1.5, fine-tuned 5 pairs at MAE 0.6. Neither MAE is a comparable, human-verified M10 score. The full fine-tuned prediction file was read in the Kaggle browser (12 records, 7 parseable raw JSON and 5 malformed). All five malformed responses end mid-string or mid-object, consistent with output truncation under the notebook's 300-new-token limit; the saved file lacks decoder stop reasons, so this is a strong inference rather than a proven stop cause. The user's two downloaded JSONL files each contain only the same first preview record; a prior per-file browser download attempt yielded no complete local file. The complete remote base file was not retrieved.
+
+The GGUF at `data/local/finetune/downloaded from kaggle/scorer-Q8_0.gguf` is 3,285,475,872 bytes, SHA-256 `046ec82c8f7065f6852c3075f4e56bb78b41affa39d6df90fcd964277c9f7191`. Ollama has a separate `scd-step6c-q8:trial` tag (digest `8e744f529e9f46d1100005bd95beffa6ac4be7cd97b6f05288e9894974ec67b5`); the original `qwen2.5:3b-instruct-q8_0` remains. Both passed a bounded JSON warm-up. One identical M10-style scoring probe per tag failed strict M10 semantics: trial returned an unsupported abstention with a cited source and confidence 0.8; base returned confidence 100 instead of 0–1. The trial is therefore **not** the default scorer.
+
+## Implemented integration
+
+`SCORER_MODEL_VARIANT=base` is the default. `SCORER_MODEL_VARIANT=trial` selects the pinned trial tag and verifies its exact digest/size at startup; `OLLAMA_MODEL_TAG` must agree if set. The M3 ready check uses the matching variant metadata. The scorer's existing Ollama `format` parameter receives the dimension-specific JSON Schema (`LocalResult` or `LocalGateResult`) for scoring. The score still passes `local_judgment` and `parse_score`; schema-shaped output alone is not accepted. The separate trial manifest is `config/model-qwen-step6c-trial.json`.
+
+After a supported-evidence local scoring response fails M10 validation, M10 makes **one corrective local retry**. If both outputs are invalid and `HOSTED_FALLBACK_ENABLED=true`, M10 requests a Groq JSON Object Mode completion through the private M5 `/model-completion` endpoint. M10 has no direct Groq egress. M5 requires `WORKFLOW_SERVICE_TOKEN`, holds `Groq_API`, fixes the model to `qwen/qwen3.8-27b`, uses `reasoning_effort=none`, has a default-off `HOSTED_FALLBACK_MAX_CALLS=0` attempt budget, paces requests by 61 seconds under the observed 1,000 output-token/minute account cap, and handles `Retry-After`, 429 and daily-quota signals. It does not automatically retry. M10 validates hosted output against the same strict local scoring contract, including canonical citations and exact quotes. Invalid/unavailable hosted output yields a safe 502; no fabricated score or verdict is returned. A local transport outage returns a safe 503. Hosted model identity appears in the score; response latency and prompt/completion token usage are logged, even when the judgment fails validation.
+
+To opt into the **trial for testing only**, set `SCORER_MODEL_VARIANT=trial` and leave `OLLAMA_MODEL_TAG` unset (or set it to `scd-step6c-q8:trial`). To enable hosted fallback, set `HOSTED_FALLBACK_ENABLED=true`, `HOSTED_FALLBACK_MAX_CALLS` to a small approved attempt budget, `Groq_API` and the same 32-character-or-longer `WORKFLOW_SERVICE_TOKEN` on M10 and M5; run the `tool-live` M5 service from `docker-compose.evidence.yml` alongside Step 5. The cap is per M5 process and resets on restart; the provider's account quota remains authoritative. No paid usage is authorized by these settings.
+
+## Verification
+
+Focused controlled tests: `python -m pytest -q tests/test_step6d_fallback.py tests/test_step5_ollama.py` → **25 passed**, one existing Starlette deprecation warning. They cover local success, corrective retry, validated fallback, invalid/unavailable hosted failure, trial opt-in, M5 pacing/token parsing and 429 daily-quota handling. No full application suite or repeated model benchmark ran.
+
+Exactly one live Groq call was made through M5's provider code with a public Hacker News evidence card and synthetic student profile. It returned JSON Object Mode in 563 ms, using **798 prompt + 134 completion tokens**. The raw result is in `data/local/finetune/step6d/live_hosted_verification.json`. The response suggested score 2 but M10 **rejected** it: its 359-character reason exceeded the 240-character contract. The prompt now explicitly states the 240-character limit. No second live request was made. Thus, the M5 provider path is live verified, while a successful live end-to-end fallback judgment is **not** verified.
+
+## Outstanding academic and deployment gates
+
+- Finish human review and corrections of Step 6B labels; the 60 held-out examples and separate Section 10 verdict evaluation proposal are not human-approved.
+- Obtain full base and fine-tuned prediction files locally and compare the same human-confirmed examples using complete M10 semantics.
+- Verify a valid live hosted fallback response and the actual container-to-container path before operational deployment; the current live call was rejected by M10.
+- Do not replace the base default or change M11 verdict rules until the fine-tuned model passes these checks.

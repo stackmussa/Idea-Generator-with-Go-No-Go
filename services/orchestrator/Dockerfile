@@ -12,8 +12,10 @@ COPY services/orchestrator ./services/orchestrator
 COPY services/ideation ./services/ideation
 COPY services/validation ./services/validation
 COPY services/scorer/provider.py ./services/scorer/provider.py
+COPY services/scorer/ollama.py ./services/scorer/ollama.py
 COPY shared ./shared
 COPY config/model-qwen-base.json ./config/model-qwen-base.json
+COPY config/model-qwen-step6c-trial.json ./config/model-qwen-step6c-trial.json
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000

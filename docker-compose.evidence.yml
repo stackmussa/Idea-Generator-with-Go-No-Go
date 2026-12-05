@@ -14,6 +14,10 @@ services:
       TOOL_TIMEOUT_SECONDS: 10
       TOOL_REQUESTS_PER_MINUTE: 120
       TOOL_DOMAIN_LIMITS: '{"api.github.com":6,"api.stackexchange.com":10,"hacker-news.firebaseio.com":120}'
+      HOSTED_FALLBACK_ENABLED: ${HOSTED_FALLBACK_ENABLED:-false}
+      HOSTED_FALLBACK_MAX_CALLS: ${HOSTED_FALLBACK_MAX_CALLS:-0}
+      Groq_API: ${Groq_API:-}
+      WORKFLOW_SERVICE_TOKEN: ${WORKFLOW_SERVICE_TOKEN:-}
     mem_limit: 192m
   knowledge-live:
     profiles: [evidence]
