@@ -48,7 +48,16 @@ def save_run(
         ):
             raise HTTPException(409)
         if old.status in {"completed", "failed", "cancelled"} and old != body:
-            raise HTTPException(409)
+            # Completed evaluations stay immutable. M12 may append one owned
+            # challenge record without altering the stored decision or run.
+            append = (
+                old.status == "completed"
+                and len(body.challenges) == len(old.challenges) + 1
+                and body.challenges[:-1] == old.challenges
+                and body.model_copy(update={"challenges": old.challenges}) == old
+            )
+            if not append:
+                raise HTTPException(409)
         row.payload = body.model_dump(mode="json")
         row.updated_at = now_utc()
     db.commit()
