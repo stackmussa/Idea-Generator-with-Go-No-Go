@@ -4,7 +4,9 @@ import asyncio
 import logging
 import os
 import re
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4, uuid5
 
 import httpx
@@ -373,7 +375,7 @@ class ProductRuntime:
     async def execute(self, run: ProductRun) -> None:
         try:
             async with asyncio.timeout(self.timeout):
-                async def call(agent: str, operation, *, model: bool = False):
+                async def call(agent: str, operation: Callable[[], Awaitable[Any]]) -> Any:
                     if (run.usage.tool_calls >= run.usage.tool_call_limit
                             or run.usage.steps >= run.usage.step_limit):
                         raise ValueError("Runtime tool or step budget exhausted")
@@ -381,7 +383,7 @@ class ProductRuntime:
                     run.usage.steps += 1
                     started = datetime.now(UTC)
                     run.trace.append(TraceEntry(sequence=len(run.trace) + 1, agent=agent,
-                        kind="model_call" if model else "tool_call", status="running", at=started))
+                        kind="tool_call", status="running", at=started))
                     await self.deps.save(run)
                     try:
                         result = await operation()
@@ -466,11 +468,12 @@ class ProductRuntime:
                 )
                 pending = []
                 for idea in candidates:
+                    assert idea is not None
+                    validation_request = ValidationInput(
+                        idea=idea, profile=request.profile, evidence=snapshot)
                     assessed = await call("M9 validation and M10 scoring", lambda: self.deps.assess(
-                        ValidationInput(idea=idea, profile=request.profile, evidence=snapshot)))
+                        validation_request))
                     logger.info("M9 assessment received for run %s", run.run_id)
-                    from shared.decision import Objection
-
                     proposed = [Objection.model_validate(o) for o in objections.get(idea.title, [])]
                     assessed.objections = await call("M12 critic", lambda: self.deps.check_objections(proposed, snapshot))
                     logger.info("Requesting M11 verdict for run %s", run.run_id)
