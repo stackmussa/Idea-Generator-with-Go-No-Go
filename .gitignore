@@ -40,3 +40,5 @@ tmp/
 .venv-ci/
 output/
 tmp-*-scan.json
+# The original local selection catalog is a private training input.
+/jobs/training/evidence_first_catalog.json
