@@ -98,3 +98,7 @@ The Excel-friendly `data/local/finetune/corrected/heldout_review_step6b.csv` has
 Reviewers enter `reviewer_name` and `review_status=approved`, check `evidence_validity` (`valid` or `insufficient`), and set `citation_validity` and `quotation_accuracy` to `valid` for numerical scores or `not_applicable` for abstentions. For a usable hosted draft, blank correction fields accept its values; score changes require `corrected_reason`. For a missing or quarantined draft, enter all corrected fields: score `0`–`5` or `abstain`, confidence, reason, evidence IDs and quotes as JSON arrays, evidence relevance (`true` or `false`), and relevance reason. Abstentions have confidence `0` and empty evidence IDs and quotations. No review status is pre-approved.
 
 After all 60 rows are approved, run `python -m jobs.training.heldout_review --import-completed`. It validates the M10 structure, canonical evidence IDs, exact quote substrings, review checks, held-out split, and Section 10 exclusion before writing `data/local/finetune/corrected/final/test.jsonl`. It refuses partial review or an existing output file. This evaluation file is separate from training.
+
+## Step 6C preliminary notebook
+
+`package_kaggle.py` prepares private inputs. Keep the resulting directory outside Git. The versioned `kaggle_step6c_preliminary.ipynb` contains source only. Its paired cell source uses IPython syntax including `%pip`. The builder converts that source to notebook JSON. The final training session is managed separately.
