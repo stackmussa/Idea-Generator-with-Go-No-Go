@@ -4,12 +4,15 @@ import asyncio
 import logging
 import os
 import re
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4, uuid5
 
 import httpx
 
 from shared.contracts import IdeaInput
+from shared.agentops import BudgetReport, ModelAttempt, TraceEntry, local_rates
 from shared.decision import (
     BudgetApproval,
     Decision,
@@ -31,6 +34,12 @@ from services.validation.app import ValidationInput
 from services.critic.app import CheckRequest, CheckResponse, Claim
 
 TERMINAL = {"completed", "failed", "cancelled"}
+MODEL_ATTEMPT_TOKEN_CEILING = 2048 + 256
+
+
+def attempt_cost_ceiling() -> float:
+    input_rate, output_rate = local_rates()
+    return (2048 * input_rate + 256 * output_rate) / 1_000_000
 logger = logging.getLogger("uvicorn.error.orchestrator")
 NEXT = {
     "queued": {"retrieving", "awaiting_clarification", "awaiting_approval", "cancelled", "failed"},
@@ -75,10 +84,15 @@ class ProductDependencies:
         self.clients = clients
 
     async def save(self, run: ProductRun) -> None:
-        response = await self.clients["profile"].put(
-            f"/internal/workflows/{run.run_id}", json=run.model_dump(mode="json")
-        )
-        response.raise_for_status()
+        run.revision += 1
+        try:
+            response = await self.clients["profile"].put(
+                f"/internal/workflows/{run.run_id}", json=run.model_dump(mode="json")
+            )
+            response.raise_for_status()
+        except Exception:
+            run.revision -= 1
+            raise
 
     async def load(self, run_id: UUID, user_id: UUID) -> ProductRun | None:
         response = await self.clients["profile"].get(
@@ -192,6 +206,18 @@ class ProductDependencies:
         response.raise_for_status()
         return EvaluatedIdea.model_validate(response.json())
 
+    async def verify_model_ceiling(self) -> None:
+        response = await self.clients["scorer"].get("/ready")
+        response.raise_for_status()
+        model = response.json()
+        if (model.get("provider") != "ollama"
+                or not isinstance(model.get("context"), int)
+                or not isinstance(model.get("max_new_tokens"), int)
+                or model["context"] > 2048 or model["max_new_tokens"] > 256
+                or model.get("hosted_fallback_enabled") is not False
+                or model.get("token_rates_usd_per_million") != list(local_rates())):
+            raise ValueError("Configured model exceeds the reserved token ceiling")
+
 
 class ProductRuntime:
     def __init__(
@@ -243,11 +269,22 @@ class ProductRuntime:
             request=request,
             created_at=now(),
             updated_at=now(),
+            usage=BudgetReport(
+                token_limit=int(os.getenv("M12_TOKEN_BUDGET", "60000")),
+                tool_call_limit=int(os.getenv("M12_TOOL_CALL_BUDGET", "30")),
+                step_limit=int(os.getenv("M12_STEP_BUDGET", "15")),
+                cost_limit_usd=float(os.getenv("M12_COST_BUDGET_USD", "0.05")),
+            ),
         )
+        if os.getenv("HOSTED_FALLBACK_ENABLED", "false").lower() == "true":
+            raise RuntimeError("Hosted fallback has no configured guaranteed cost ceiling")
         await self.deps.save(run)
-        estimate = (5376 if request.kind == "discover" else 3072, 25, 12,
-                    0.01 if os.getenv("HOSTED_FALLBACK_ENABLED", "false") == "true" else 0.0)
-        limits = (int(os.getenv("M12_TOKEN_BUDGET", "6000")),
+        candidate_count = self.discover_candidates if request.kind == "discover" else 1
+        model_attempts = 12 * candidate_count + (
+            14 * candidate_count if request.kind == "discover" else 0)
+        estimate = (model_attempts * MODEL_ATTEMPT_TOKEN_CEILING, 25, 12,
+                    model_attempts * attempt_cost_ceiling())
+        limits = (int(os.getenv("M12_TOKEN_BUDGET", "60000")),
                   int(os.getenv("M12_TOOL_CALL_BUDGET", "30")),
                   int(os.getenv("M12_STEP_BUDGET", "15")),
                   float(os.getenv("M12_COST_BUDGET_USD", "0.05")))
@@ -297,6 +334,12 @@ class ProductRuntime:
             if len(self.tasks) >= self.capacity:
                 raise RuntimeError("Workflow capacity is full")
             approval.approved = True
+            run.usage.token_limit = max(run.usage.token_limit, approval.estimated_tokens)
+            run.usage.tool_call_limit = max(run.usage.tool_call_limit,
+                                             approval.estimated_tool_calls)
+            run.usage.step_limit = max(run.usage.step_limit, approval.estimated_steps)
+            run.usage.cost_limit_usd = max(run.usage.cost_limit_usd,
+                                           approval.estimated_cost_usd)
             if (run.request.kind != "discover" and run.request.idea
                     and len(run.request.idea.text.split()) < 8 and not run.request.clarification):
                 run.question = "Who is the first user, what outcome is in scope, and which integrations/data are required?"
@@ -366,6 +409,95 @@ class ProductRuntime:
     async def execute(self, run: ProductRun) -> None:
         try:
             async with asyncio.timeout(self.timeout):
+                if type(self.deps) is ProductDependencies:
+                    await self.deps.verify_model_ceiling()
+                def record_attempts(agent: str, attempts: list[ModelAttempt],
+                                    reserve_tokens: int, reserve_cost: float,
+                                    succeeded: bool) -> None:
+                    if not reserve_tokens:
+                        return
+                    if len({item.attempt_id for item in attempts}) != len(attempts):
+                        raise ValueError("Duplicate model attempt accounting")
+                    for item in attempts:
+                        if any(entry.attempt_id == item.attempt_id for entry in run.trace):
+                            raise ValueError("Model attempt was already recorded")
+                        run.trace.append(TraceEntry(sequence=len(run.trace) + 1, agent=agent,
+                            kind="fallback" if item.fallback else "retry" if item.retry else "model_call",
+                            status="completed" if item.valid_output else "failed",
+                            at=datetime.now(UTC), attempt_id=item.attempt_id,
+                            model=item.model, provider=item.provider,
+                            input_tokens=item.input_tokens, output_tokens=item.output_tokens,
+                            cost_usd=item.cost_usd, latency_ms=item.latency_ms,
+                            valid_output=item.valid_output))
+                    complete_tokens = all(item.input_tokens is not None and
+                                          item.output_tokens is not None for item in attempts)
+                    complete_cost = all(item.cost_usd is not None for item in attempts)
+                    actual_tokens = sum(item.input_tokens + item.output_tokens
+                                        for item in attempts if item.input_tokens is not None
+                                        and item.output_tokens is not None) if complete_tokens else None
+                    actual_cost = sum(item.cost_usd for item in attempts
+                                      if item.cost_usd is not None) if complete_cost else None
+                    if succeeded:
+                        run.usage.reconcile(reserve_tokens, actual_tokens,
+                                            reserve_cost, actual_cost)
+                    if attempts:
+                        known_input = [item.input_tokens for item in attempts
+                                       if item.input_tokens is not None]
+                        known_output = [item.output_tokens for item in attempts
+                                        if item.output_tokens is not None]
+                        if known_input:
+                            run.usage.measured_input_tokens = (
+                                (run.usage.measured_input_tokens or 0) + sum(known_input))
+                        if known_output:
+                            run.usage.measured_output_tokens = (
+                                (run.usage.measured_output_tokens or 0) + sum(known_output))
+                        if complete_cost and actual_cost is not None:
+                            run.usage.measured_cost_usd = (
+                                (run.usage.measured_cost_usd or 0) + actual_cost)
+                        run.usage.accounting_status = (
+                            "measured" if succeeded and complete_tokens and complete_cost and
+                            run.usage.accounting_status != "partial" else "partial")
+
+                async def call(agent: str, operation: Callable[[], Awaitable[Any]],
+                               reserve_tokens: int = 0,
+                               reserve_cost: float = 0.0) -> Any:
+                    if (run.usage.tool_calls >= run.usage.tool_call_limit
+                            or run.usage.steps >= run.usage.step_limit):
+                        raise ValueError("Runtime tool or step budget exhausted")
+                    run.usage.reserve(reserve_tokens, reserve_cost)
+                    run.usage.tool_calls += 1
+                    run.usage.steps += 1
+                    started = datetime.now(UTC)
+                    run.trace.append(TraceEntry(sequence=len(run.trace) + 1, agent=agent,
+                        kind="tool_call", status="running", at=started))
+                    await self.deps.save(run)
+                    try:
+                        result = await operation()
+                    except Exception as error:
+                        attempts: list[ModelAttempt] = []
+                        if isinstance(error, httpx.HTTPStatusError):
+                            try:
+                                attempts = [ModelAttempt.model_validate(item) for item in
+                                            error.response.json().get("model_attempts", [])]
+                            except (ValueError, TypeError):
+                                attempts = []
+                        record_attempts(agent, attempts, reserve_tokens, reserve_cost, False)
+                        if reserve_tokens and not attempts:
+                            run.usage.accounting_status = "partial"
+                        run.trace.append(TraceEntry(sequence=len(run.trace) + 1, agent=agent,
+                            kind="failure", status="failed", at=datetime.now(UTC),
+                            latency_ms=round((datetime.now(UTC) - started).total_seconds() * 1000),
+                            error=type(error).__name__))
+                        await self.deps.save(run)
+                        raise
+                    record_attempts(agent, getattr(result, "model_attempts", []),
+                                    reserve_tokens, reserve_cost, True)
+                    run.trace.append(TraceEntry(sequence=len(run.trace) + 1, agent=agent,
+                        kind="complete", status="completed", at=datetime.now(UTC),
+                        latency_ms=round((datetime.now(UTC) - started).total_seconds() * 1000)))
+                    await self.deps.save(run)
+                    return result
+
                 request = run.request
                 if run.status != "retrieving":
                     run = await self.event(
@@ -380,7 +512,7 @@ class ProductRuntime:
                     retrieval_query(idea, request.clarification or idea.text)
                     if idea else " ".join(request.profile.interests)
                 )
-                snapshot, notes = await self.deps.retrieve(query, request.profile.interests)
+                snapshot, notes = await call("M6 retrieval", lambda: self.deps.retrieve(query, request.profile.interests))
                 run.discarded.extend(notes)
                 candidates: list[IdeaInput] = []
                 objections: dict[str, list[object]] = {}
@@ -388,7 +520,7 @@ class ProductRuntime:
                     run = await self.event(
                         run, "ideating", "Ideator is using the verified evidence snapshot."
                     )
-                    niche = await self.deps.niche_context()
+                    niche = await call("M7 niches", self.deps.niche_context)
                     run.discarded.extend(niche.limitations[:3])
                     context = ModelContext(
                         profile=request.profile,
@@ -405,9 +537,10 @@ class ProductRuntime:
                             ),
                         },
                     )
-                    generated = await self.deps.ideas(
-                        IdeasInput(context=context, candidates=self.discover_candidates)
-                    )
+                    generated = await call("M8 ideation", lambda: self.deps.ideas(
+                        IdeasInput(context=context, candidates=self.discover_candidates)),
+                        reserve_tokens=14 * self.discover_candidates * MODEL_ATTEMPT_TOKEN_CEILING,
+                        reserve_cost=14 * self.discover_candidates * attempt_cost_ceiling())
                     run = await self.event(
                         run,
                         "debating",
@@ -435,23 +568,24 @@ class ProductRuntime:
                 )
                 pending = []
                 for idea in candidates:
-                    assessed = await self.deps.assess(
-                        ValidationInput(idea=idea, profile=request.profile, evidence=snapshot)
-                    )
+                    assert idea is not None
+                    validation_request = ValidationInput(
+                        idea=idea, profile=request.profile, evidence=snapshot)
+                    assessed = await call("M9 validation and M10 scoring", lambda: self.deps.assess(
+                        validation_request), reserve_tokens=12 * MODEL_ATTEMPT_TOKEN_CEILING,
+                        reserve_cost=12 * attempt_cost_ceiling())
                     logger.info("M9 assessment received for run %s", run.run_id)
-                    from shared.decision import Objection
-
                     proposed = [Objection.model_validate(o) for o in objections.get(idea.title, [])]
-                    assessed.objections = await self.deps.check_objections(proposed, snapshot)
+                    assessed.objections = await call("M12 critic", lambda: self.deps.check_objections(proposed, snapshot))
                     logger.info("Requesting M11 verdict for run %s", run.run_id)
-                    decision = await self.deps.verdict(assessed)
+                    decision = await call("M11 verdict", lambda: self.deps.verdict(assessed))
                     logger.info("M11 verdict received for run %s", run.run_id)
                     pending.append((idea, assessed, decision))
                 run = await self.event(
                     run, "persisting", "Persisting immutable idea/evaluation snapshots in M2."
                 )
                 for idea, assessed, decision in pending:
-                    result = await self.deps.persist(
+                    result = await call("M2 persistence", lambda: self.deps.persist(
                         PersistEvaluation(
                             user_id=run.user_id,
                             run_id=run.run_id,
@@ -461,8 +595,7 @@ class ProductRuntime:
                             append_version=request.kind == "whatif",
                             snapshot=assessed,
                             decision=decision,
-                        )
-                    )
+                        )))
                     run.results.append(result)
                 order: dict[str, int] = {
                     "GO": 0,

@@ -563,3 +563,7 @@ Codex prepared the evidence-first candidate and teacher review tools, assisted w
 Nisar owns the pipeline and backend. Mussa owns the gateway and contributed the preliminary run on the authenticated Kaggle account. The GitHub publishing accounts identify responsibility for each submission. Individual human code authorship was not established for these previously uncommitted changes. No human review, final training result or acceptance is implied.
 
 See the [dataset notes](../jobs/training/README.md), [preliminary results](STEP6C.md), [fallback verification](STEP6D.md) and [Critic limits](STEP6E.md). The publication pass did not rerun tests, request hosted inference or operate the final training session.
+
+## Step 6F AgenticOps draft — 2026-12-06
+
+Codex added durable M13 run trace contracts, workflow call entries, gateway telemetry reads and an explicit missing-data metrics response. Nisar owns the backend for review, and Mussa owns the gateway for review. The new code has not been personally reviewed by either teammate. One focused new contract test passed. Strict measured token and cost enforcement remains unresolved because complete per-attempt usage does not reach M3. No hosted inference, Groq request or training was made.

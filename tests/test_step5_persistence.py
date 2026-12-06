@@ -27,6 +27,7 @@ def test_workflow_secret_ownership_history_and_versioned_whatif(
         data = decision_input()
         data.profile.user_id = UUID(user)
         run = ProductRun(
+            revision=1,
             run_id=uuid4(),
             user_id=UUID(user),
             kind="validate",
@@ -40,6 +41,7 @@ def test_workflow_secret_ownership_history_and_versioned_whatif(
         assert (
             client.put(path, json=run.model_dump(mode="json"), headers=internal).status_code == 200
         )
+        assert client.put(path, json=run.model_dump(mode="json"), headers=internal).status_code == 409
         assert (
             client.get(path, params={"user_id": str(uuid4())}, headers=internal).status_code == 404
         )

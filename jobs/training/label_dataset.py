@@ -114,7 +114,9 @@ def source_input(row: Any) -> Any:
 
 
 def validate(row: Any, label: Any) -> Any:
-    score = DimensionScore.model_validate({k: label[k] for k in DimensionScore.model_fields})
+    score = DimensionScore.model_validate(
+        {k: label[k] for k in DimensionScore.model_fields if k in label}
+    )
     if (
         score.dimension != row["dimension"]
         or score.rubric_version != row["rubric_version"]

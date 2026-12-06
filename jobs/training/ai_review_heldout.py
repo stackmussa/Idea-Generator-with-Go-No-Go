@@ -76,7 +76,9 @@ def generate(base: Any = BASE) -> Any:
             if relevant
             else "Supplied evidence is absent or insufficient for this dimension.",
         }
-        DimensionScore.model_validate({key: label[key] for key in DimensionScore.model_fields})
+        DimensionScore.model_validate(
+            {key: label[key] for key in DimensionScore.model_fields if key in label}
+        )
         teacher = drafts.get(example_id)
         teacher_label = teacher[1] if teacher else None
         comparison = (

@@ -93,7 +93,9 @@ def main() -> Any:
         if len(approved) != len(rows):
             raise SystemExit("Refusing export: non-human-verified records present")
         for r in approved:
-            DimensionScore.model_validate({k: r["label"][k] for k in DimensionScore.model_fields})
+            DimensionScore.model_validate(
+                {k: r["label"][k] for k in DimensionScore.model_fields if k in r["label"]}
+            )
         (a.out / "approved_train.jsonl").write_text(
             "".join(
                 json.dumps(

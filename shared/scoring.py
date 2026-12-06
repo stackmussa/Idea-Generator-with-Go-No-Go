@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints, model_validator
 
 from shared.contracts import Contract, IdeaInput
+from shared.agentops import ModelAttempt
 from shared.evidence import EvidenceItem
 
 Dimension = Literal[
@@ -46,6 +47,7 @@ class DimensionScore(Contract):
     mock: bool
     abstained: bool
     gate_facts: Annotated[list[ScoredFact], Field(max_length=2)] = Field(default_factory=list)
+    model_attempts: list[ModelAttempt] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def require_citations_or_abstain(self) -> "DimensionScore":

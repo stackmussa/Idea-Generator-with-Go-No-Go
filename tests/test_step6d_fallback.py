@@ -26,6 +26,13 @@ class Local(OllamaQwen):
         return self.outputs.pop(0)
 
 
+class MeasuredLocal(Local):
+    def generate(self, system, payload, cancelled=None, *, output_schema=None):
+        raw = super().generate(system, payload, cancelled, output_schema=output_schema)
+        self.last_metrics = {'prompt_eval_count': 120, 'eval_count': 35}
+        return raw
+
+
 class Hosted:
     enabled = True
     def __init__(self, raw):
@@ -62,13 +69,36 @@ def test_corrective_local_retry_does_not_call_hosted(monkeypatch):
     assert response.status_code == 200 and local.calls == 2 and hosted.calls == 0
 
 
+def test_local_attempts_include_retry_and_measured_usage(monkeypatch):
+    monkeypatch.setenv('MODEL_LOAD', 'false')
+    monkeypatch.setenv('M10_INPUT_USD_PER_MILLION', '1')
+    monkeypatch.setenv('M10_OUTPUT_USD_PER_MILLION', '2')
+    local = MeasuredLocal(['invalid', supported()])
+    with TestClient(create_base_app(local, Hosted(supported()))) as client:
+        response = client.post('/score', json=request().model_dump(mode='json'))
+    assert response.status_code == 200
+    attempts = response.json()['model_attempts']
+    assert len(attempts) == 2
+    assert [item['retry'] for item in attempts] == [False, True]
+    assert [item['valid_output'] for item in attempts] == [False, True]
+    assert all((item['provider'], item['input_tokens'], item['output_tokens']) ==
+               ('ollama', 120, 35) for item in attempts)
+    assert all(item['cost_usd'] == .00019 for item in attempts)
+
+
 def test_two_invalid_local_outputs_use_validated_hosted_result(monkeypatch):
     monkeypatch.setenv('MODEL_LOAD', 'false')
+    monkeypatch.setenv('M5_INPUT_USD_PER_MILLION', '2')
+    monkeypatch.setenv('M5_OUTPUT_USD_PER_MILLION', '4')
     local, hosted = Local(['invalid', '{}']), Hosted(supported())
     with TestClient(create_base_app(local, hosted)) as client:
         response = client.post('/score', json=request().model_dump(mode='json'))
     assert response.status_code == 200 and local.calls == 2 and hosted.calls == 1
     assert response.json()['model'] == 'qwen/qwen3.8-27b:groq-via-m5'
+    attempts = response.json()['model_attempts']
+    assert len(attempts) == 3 and attempts[-1]['fallback']
+    assert (attempts[-1]['input_tokens'], attempts[-1]['output_tokens']) == (100, 40)
+    assert attempts[-1]['cost_usd'] == .00036
 
 
 def test_unavailable_or_invalid_hosted_fails_closed(monkeypatch):
@@ -109,6 +139,22 @@ def test_m5_paces_after_one_request_and_records_tokens():
                 assert False
             except Exception as error:
                 assert getattr(error,'status_code',None) == 503
+    asyncio.run(run())
+
+
+def test_m5_missing_usage_stays_unavailable():
+    import asyncio
+
+    async def respond(_request: httpx.Request):
+        return httpx.Response(200, json={'choices': [{'message': {'content': supported()}}]})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            provider = GroqFallback(client, enabled=True, key='fixture', max_calls=1)
+            result = await provider.complete(HostedCompletionRequest(
+                system='Score this supported example carefully.', payload={}))
+            assert result.prompt_tokens is None and result.completion_tokens is None
+
     asyncio.run(run())
 
 

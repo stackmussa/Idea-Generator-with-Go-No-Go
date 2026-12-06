@@ -34,6 +34,8 @@ def save_run(
         raise HTTPException(422)
     row = db.scalar(select(WorkflowRun).where(WorkflowRun.id == run_id).with_for_update())
     if row is None:
+        if body.revision != 1:
+            raise HTTPException(409)
         if Repository(db).user(body.user_id) is None:
             raise HTTPException(404)
         row = WorkflowRun(id=run_id, user_id=body.user_id, payload=body.model_dump(mode="json"))
@@ -43,6 +45,7 @@ def save_run(
         if (
             row.user_id != body.user_id
             or old.kind != body.kind
+            or body.revision != old.revision + 1
             or len(body.events) < len(old.events)
             or body.events[: len(old.events)] != old.events
         ):
@@ -54,7 +57,8 @@ def save_run(
                 old.status == "completed"
                 and len(body.challenges) == len(old.challenges) + 1
                 and body.challenges[:-1] == old.challenges
-                and body.model_copy(update={"challenges": old.challenges}) == old
+                and body.model_copy(update={"challenges": old.challenges,
+                                            "revision": old.revision}) == old
             )
             if not append:
                 raise HTTPException(409)

@@ -13,6 +13,7 @@ from pydantic import Field
 from services.orchestrator.product import ProductDependencies, ProductRuntime, now, service_origins
 from shared.api import configure_api, error_response
 from shared.contracts import Contract
+from shared.agentops import MetricReport, TraceReport, metrics, report
 from shared.decision import ChallengeRecord, ProductRun, Step5Request
 from shared.critic import ChallengeRequest, ChallengeResult
 from services.scorer.provider import (
@@ -165,6 +166,21 @@ def create_product_app(dependencies: ProductDependencies | None = None) -> FastA
         if run is None:
             raise HTTPException(404)
         return run
+
+    @app.get("/runs/{run_id}/trace", response_model=TraceReport)
+    async def trace(run_id: UUID, request: Request, x_user_id: UUID = Header()) -> TraceReport:
+        run = await request.app.state.runtime.get(run_id, x_user_id)
+        if run is None:
+            raise HTTPException(404)
+        return report(run)
+
+    @app.get("/runs/{run_id}/metrics", response_model=MetricReport)
+    async def run_metrics(run_id: UUID, request: Request,
+                          x_user_id: UUID = Header()) -> MetricReport:
+        run = await request.app.state.runtime.get(run_id, x_user_id)
+        if run is None:
+            raise HTTPException(404)
+        return metrics(run)
 
     @app.post("/runs/{run_id}/answer", response_model=ProductRun)
     async def answer(

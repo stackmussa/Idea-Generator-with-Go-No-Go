@@ -13,6 +13,6 @@ class HostedCompletionRequest(Contract):
 class HostedCompletionResponse(Contract):
     raw: str
     model: str
-    prompt_tokens: int
-    completion_tokens: int
+    prompt_tokens: int | None = Field(default=None, ge=0)
+    completion_tokens: int | None = Field(default=None, ge=0)
     latency_ms: int
