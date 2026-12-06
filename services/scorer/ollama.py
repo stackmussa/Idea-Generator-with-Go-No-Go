@@ -27,6 +27,8 @@ from services.scorer.provider import (
 TAG = Q8_TAG
 TRIAL = json.loads((Path(__file__).resolve().parents[2] / "config/model-qwen-step6c-trial.json").read_text())
 TRIAL_TAG = TRIAL["tag"]
+FINAL = json.loads((Path(__file__).resolve().parents[2] / "config/model-qwen-step6c-final.json").read_text())
+FINAL_TAG = FINAL["tag"]
 logger = logging.getLogger("uvicorn.error.scorer")
 
 
@@ -52,7 +54,7 @@ class OllamaSettings:
             or origin.path not in {"", "/"}
         ):
             raise ValueError("Ollama must use the local Windows host on port 11434")
-        if self.tag not in {TAG, TRIAL_TAG}:
+        if self.tag not in {TAG, TRIAL_TAG, FINAL_TAG}:
             raise ValueError("Ollama tag must match a pinned artifact manifest")
         if os.getenv("MODEL_MAX_CONCURRENT_REQUESTS", "1") != "1":
             raise ValueError("Only one model inference may run at a time")
@@ -66,9 +68,9 @@ class OllamaSettings:
     @classmethod
     def from_env(cls) -> "OllamaSettings":
         variant = os.getenv("SCORER_MODEL_VARIANT", "base")
-        if variant not in {"base", "trial"}:
+        if variant not in {"base", "trial", "final"}:
             raise ValueError("Unknown scorer model variant")
-        selected = TRIAL_TAG if variant == "trial" else TAG
+        selected = {"base": TAG, "trial": TRIAL_TAG, "final": FINAL_TAG}[variant]
         configured = os.getenv("OLLAMA_MODEL_TAG") or selected
         if configured != selected:
             raise ValueError("Ollama tag does not match selected scorer variant")
@@ -88,8 +90,10 @@ class OllamaQwen:
         self, settings: OllamaSettings, transport: httpx.BaseTransport | None = None
     ) -> None:
         self.settings = settings
-        self.expected_digest = TRIAL["digest"] if settings.tag == TRIAL_TAG else Q8_DIGEST
-        self.expected_size = TRIAL["size_bytes"] if settings.tag == TRIAL_TAG else Q8_SIZE
+        manifests = {TAG: None, TRIAL_TAG: TRIAL, FINAL_TAG: FINAL}
+        manifest = manifests[settings.tag]
+        self.expected_digest = manifest["digest"] if manifest else Q8_DIGEST
+        self.expected_size = manifest["size_bytes"] if manifest else Q8_SIZE
         self.client = httpx.Client(
             base_url=settings.endpoint,
             timeout=httpx.Timeout(settings.deadline, connect=3, write=3, pool=3),
@@ -111,7 +115,7 @@ class OllamaQwen:
             "dtype": "int8",
             "quantization": Q8_QUANTIZATION,
             "loaded": False,
-            "fine_tuned": settings.tag == TRIAL_TAG,
+            "fine_tuned": settings.tag != TAG,
             "context": settings.context,
             "max_new_tokens": settings.output,
             "temperature": settings.temperature,
