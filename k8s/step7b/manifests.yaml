@@ -1,0 +1,2672 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: runtime-config
+  namespace: idea-validator
+data:
+  SCORER_MODEL_VARIANT: base
+  OLLAMA_MODEL_TAG: qwen2.5:3b-instruct-q8_0
+  HOSTED_FALLBACK_ENABLED: 'false'
+  M12_TOKEN_BUDGET: '60000'
+  M12_TOOL_CALL_BUDGET: '30'
+  M12_STEP_BUDGET: '15'
+  M12_COST_BUDGET_USD: '0.05'
+  VERDICT_CONFIG_VERSION: v1
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: verdict-config
+  namespace: idea-validator
+data:
+  verdict-v1.json: '{"version":"v1-starting-presets-untuned","T_go":70,"T_no":50,"floor":1.5,"confidence_floor":0.5,"weights":{"startup":[25,20,20,15,15,5],"portfolio":[15,15,15,25,10,20],"course_project":[10,10,15,35,10,20]},"dimension_order":["demand_pain","competition","differentiation","feasibility","risk","learning"],"sensitivity_dimension":"least_confident"}
+
+    '
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eval-retrieval-config
+  namespace: idea-validator
+data:
+  run.py: "\"\"\"Repeatable small, hand-authored regression corpus with explicit synthetic\
+    \ labels.\"\"\"\n\nimport json\nfrom datetime import UTC, date, datetime\nfrom\
+    \ pathlib import Path\nfrom typing import Any\n\nfrom pydantic import HttpUrl\n\
+    \nfrom services.knowledge_base.retrieval import HybridIndex\nfrom shared.evidence\
+    \ import IdeaCard, SearchRequest\n\n\ndef evaluate() -> dict[str, Any]:\n    cases\
+    \ = json.loads(Path(__file__).with_name(\"cases.json\").read_text(encoding=\"\
+    utf-8\"))\n    cards = []\n    for item in cases:\n        for suffix, text in\
+    \ [(\"\", item[\"text\"]), (\"_negative\", item[\"negative\"])]:\n           \
+    \ key = item[\"id\"] + suffix\n            cards.append(\n                IdeaCard(\n\
+    \                    id=key,\n                    name=key,\n                \
+    \    summary=text,\n                    problem=\"fixture\",\n               \
+    \     customer=\"fixture\",\n                    niche_tags=[],\n            \
+    \        source=\"evaluation-fixture\",\n                    url=HttpUrl(f\"https://example.com/{key}\"\
+    ),\n                    published_at=date(2026, 1, 1),\n                    fetched_at=datetime.now(UTC),\n\
+    \                    text=text,\n                    synthetic=True,\n       \
+    \         )\n            )\n    index = HybridIndex(cards)\n    metrics = {}\n\
+    \    for strategy in [\"keyword\", \"vector\", \"hybrid\"]:\n        recall, reciprocal\
+    \ = 0.0, 0.0\n        for item in cases:\n            hits = [\n             \
+    \   hit.card_id\n                for hit in index.search(\n                  \
+    \  SearchRequest(query=item[\"query\"], limit=5), strategy=strategy\n        \
+    \        ).items\n            ]\n            if item[\"id\"] in hits:\n      \
+    \          recall += 1\n                reciprocal += 1 / (hits.index(item[\"\
+    id\"]) + 1)\n        metrics[strategy] = {\n            \"recall_at_5\": recall\
+    \ / len(cases),\n            \"mrr_at_5\": reciprocal / len(cases),\n        }\n\
+    \    return {\n        \"queries\": len(cases),\n        \"cards\": len(cards),\n\
+    \        \"dataset\": \"synthetic-regression-v1\",\n        \"label_review\":\
+    \ \"AI-authored; teammate review pending\",\n        \"metrics\": metrics,\n \
+    \   }\n\n\nif __name__ == \"__main__\":\n    print(json.dumps(evaluate(), indent=2))\n"
+  cases.json: "[\n  {\"id\":\"scheduling\",\"query\":\"organise university deadlines\
+    \ and lecture timetables\",\"text\":\"University planner combining lecture timetables,\
+    \ assignment deadlines and calendar reminders for students.\",\"negative\":\"\
+    University admissions portal for submitting application forms.\"},\n  {\"id\"\
+    :\"expenses\",\"query\":\"split household bills between roommates\",\"text\":\"\
+    Roommate expense tracker splits household bills and records shared payments and\
+    \ outstanding balances.\",\"negative\":\"Personal finance news and stock price\
+    \ tracker.\"},\n  {\"id\":\"meals\",\"query\":\"plan recipes from food already\
+    \ in my kitchen\",\"text\":\"Kitchen pantry inventory suggests recipes from available\
+    \ food and creates a meal plan.\",\"negative\":\"Restaurant directory with reservations\
+    \ and customer reviews.\"},\n  {\"id\":\"accessibility\",\"query\":\"check website\
+    \ accessibility for keyboard navigation\",\"text\":\"Website accessibility checker\
+    \ detects keyboard navigation failures, missing image descriptions and poor contrast.\"\
+    ,\"negative\":\"Browser theme selector for changing website colours.\"},\n  {\"\
+    id\":\"backups\",\"query\":\"encrypted backup with automatic restore verification\"\
+    ,\"text\":\"Encrypted file backups with scheduled restore verification and corruption\
+    \ alerts.\",\"negative\":\"Online encryption glossary and cryptography tutorials.\"\
+    },\n  {\"id\":\"bookings\",\"query\":\"prevent double booking shared laboratory\
+    \ equipment\",\"text\":\"Laboratory equipment booking calendar prevents conflicting\
+    \ reservations for shared instruments.\",\"negative\":\"Laboratory results dashboard\
+    \ for clinical blood tests.\"},\n  {\"id\":\"offline\",\"query\":\"take study\
+    \ notes without internet access\",\"text\":\"Offline student notes editor stores\
+    \ revisions locally and synchronises study notes when internet returns.\",\"negative\"\
+    :\"Student chat forum requiring an internet connection.\"},\n  {\"id\":\"privacy\"\
+    ,\"query\":\"remove personal details from application logs\",\"text\":\"Log redaction\
+    \ tool masks personal details, access tokens and email addresses before log storage.\"\
+    ,\"negative\":\"Application performance dashboard showing request duration.\"\
+    },\n  {\"id\":\"inventory\",\"query\":\"notify a small shop when stock is running\
+    \ low\",\"text\":\"Small shop inventory manager tracks stock levels and sends\
+    \ low stock notifications.\",\"negative\":\"Online stock market investment analysis.\"\
+    },\n  {\"id\":\"transport\",\"query\":\"find wheelchair accessible bus stops\"\
+    ,\"text\":\"Accessible bus stop map records wheelchair access, ramps and reliable\
+    \ public transport routes.\",\"negative\":\"Flight ticket booking and airport\
+    \ departure alerts.\"},\n  {\"id\":\"water\",\"query\":\"detect water leaks using\
+    \ household meter readings\",\"text\":\"Water meter monitor detects unusual household\
+    \ consumption and sends leak alerts.\",\"negative\":\"Weather forecast showing\
+    \ rain and humidity.\"},\n  {\"id\":\"citations\",\"query\":\"manage references\
+    \ and citations for research papers\",\"text\":\"Research bibliography manager\
+    \ imports paper references and exports formatted citations.\",\"negative\":\"\
+    Research participant survey invitation manager.\"},\n  {\"id\":\"deployments\"\
+    ,\"query\":\"rollback a failed Kubernetes deployment\",\"text\":\"Kubernetes deployment\
+    \ monitor checks health and automates rollback after failed releases.\",\"negative\"\
+    :\"Software release announcement newsletter generator.\"},\n  {\"id\":\"volunteers\"\
+    ,\"query\":\"match local volunteers with available shifts\",\"text\":\"Volunteer\
+    \ coordinator matches local helpers to available shifts and tracks attendance.\"\
+    ,\"negative\":\"Employee payroll tax calculation service.\"},\n  {\"id\":\"flashcards\"\
+    ,\"query\":\"review vocabulary using spaced repetition flashcards\",\"text\":\"\
+    Vocabulary flashcards schedule spaced repetition reviews and record recall progress.\"\
+    ,\"negative\":\"Dictionary providing word definitions and pronunciation.\"},\n\
+    \  {\"id\":\"energy\",\"query\":\"compare electricity use before and after insulation\"\
+    ,\"text\":\"Home electricity dashboard compares energy consumption before and\
+    \ after insulation improvements.\",\"negative\":\"Solar panel retailer catalogue\
+    \ with installation prices.\"},\n  {\"id\":\"mentors\",\"query\":\"connect beginners\
+    \ with programming mentors\",\"text\":\"Programming mentor matching connects beginners\
+    \ with experienced developers for code review sessions.\",\"negative\":\"Recruiting\
+    \ platform listing senior developer jobs.\"},\n  {\"id\":\"appointments\",\"query\"\
+    :\"remind patients about medical appointments\",\"text\":\"Medical appointment\
+    \ reminder sends patients scheduled visit notifications and cancellation options.\"\
+    ,\"negative\":\"Medical imaging viewer for radiology scans.\"},\n  {\"id\":\"\
+    licenses\",\"query\":\"audit open source dependency licenses\",\"text\":\"Dependency\
+    \ license auditor finds incompatible open source licenses in software packages.\"\
+    ,\"negative\":\"Driver license renewal appointment booking.\"},\n  {\"id\":\"\
+    forms\",\"query\":\"collect survey answers on a phone while offline\",\"text\"\
+    :\"Offline mobile survey forms save field answers locally and upload completed\
+    \ responses later.\",\"negative\":\"Survey statistics dashboard requiring continuous\
+    \ network access.\"}\n]\n"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-ui
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: web-ui
+  template:
+    metadata:
+      labels:
+        app: web-ui
+    spec:
+      containers:
+      - name: web-ui
+        image: idea-validator-web-ui:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8080
+        env:
+        - name: GATEWAY_URL
+          value: http://gateway:8000
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-ui
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: web-ui
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+      - name: gateway
+        image: idea-validator-gateway:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: WORKFLOW_MODE
+          value: step5
+        - name: STEP5_MODEL_PROVIDER
+          value: ollama
+        - name: STEP5_MODEL_VARIANT
+          value: base
+        - name: GATEWAY_REQUESTS_PER_MINUTE
+          value: '120'
+        - name: PROFILE_SERVICE_URL
+          value: http://profile:8000
+        - name: ORCHESTRATOR_SERVICE_URL
+          value: http://orchestrator:8000
+        - name: KNOWLEDGE_SERVICE_URL
+          value: http://knowledge-live:8000
+        - name: NICHE_SERVICE_URL
+          value: http://niche-analyst:8000
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: gateway
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: profile
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: profile
+  template:
+    metadata:
+      labels:
+        app: profile
+    spec:
+      containers:
+      - name: profile
+        image: idea-validator-profile:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: POSTGRES_HOST
+          value: postgres
+        - name: POSTGRES_PORT
+          value: '5432'
+        - name: POSTGRES_DB
+          value: idea_validator
+        - name: POSTGRES_USER
+          value: idea_app
+        - name: REDIS_URL
+          value: redis://redis:6379/0
+        - name: SESSION_TTL_SECONDS
+          value: '3600'
+        - name: PROFILE_CACHE_TTL_SECONDS
+          value: '300'
+        - name: AUTH_ATTEMPTS_PER_MINUTE
+          value: '10'
+        - name: RUBRIC_VERSION
+          value: v1
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: POSTGRES_PASSWORD
+        - name: WORKFLOW_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: WORKFLOW_SERVICE_TOKEN
+        resources:
+          requests:
+            cpu: 25m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: profile
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: profile
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: knowledge-live
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: knowledge-live
+  template:
+    metadata:
+      labels:
+        app: knowledge-live
+    spec:
+      containers:
+      - name: knowledge-live
+        image: idea-validator-knowledge-live:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: POSTGRES_HOST
+          value: postgres
+        - name: POSTGRES_PORT
+          value: '5432'
+        - name: POSTGRES_DB
+          value: idea_validator
+        - name: POSTGRES_USER
+          value: idea_app
+        - name: VECTOR_STORE_URL
+          value: http://qdrant:6333
+        - name: KNOWLEDGE_SEARCH_MODE
+          value: hybrid
+        - name: OPENBLAS_NUM_THREADS
+          value: '1'
+        - name: OMP_NUM_THREADS
+          value: '1'
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: POSTGRES_PASSWORD
+        resources:
+          requests:
+            cpu: 25m
+            memory: 192Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: knowledge-live
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: knowledge-live
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: niche-analyst
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: niche-analyst
+  template:
+    metadata:
+      labels:
+        app: niche-analyst
+    spec:
+      containers:
+      - name: niche-analyst
+        image: idea-validator-niches:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: POSTGRES_HOST
+          value: postgres
+        - name: POSTGRES_PORT
+          value: '5432'
+        - name: POSTGRES_DB
+          value: idea_validator
+        - name: POSTGRES_USER
+          value: idea_app
+        - name: KNOWLEDGE_SERVICE_URL
+          value: http://knowledge-live:8000
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: POSTGRES_PASSWORD
+        resources:
+          requests:
+            cpu: 25m
+            memory: 96Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: niche-analyst
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: niche-analyst
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: orchestrator
+  template:
+    metadata:
+      labels:
+        app: orchestrator
+    spec:
+      containers:
+      - name: orchestrator
+        image: idea-validator-orchestrator:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: WORKFLOW_MODE
+          value: step5
+        - name: STEP5_MODEL_PROVIDER
+          value: ollama
+        - name: STEP5_MODEL_VARIANT
+          value: base
+        - name: HOSTED_FALLBACK_ENABLED
+          value: 'false'
+        - name: PROFILE_SERVICE_URL
+          value: http://profile:8000
+        - name: KNOWLEDGE_SERVICE_URL
+          value: http://knowledge-live:8000
+        - name: NICHE_SERVICE_URL
+          value: http://niche-analyst:8000
+        - name: IDEATION_SERVICE_URL
+          value: http://ideation:8000
+        - name: VALIDATION_SERVICE_URL
+          value: http://validation-agents:8000
+        - name: VERDICT_SERVICE_URL
+          value: http://verdict-engine:8000
+        - name: CRITIC_SERVICE_URL
+          value: http://critic:8000
+        - name: SCORER_SERVICE_URL
+          value: http://scorer:8000
+        - name: TOOL_SERVICE_URL
+          value: http://tool-live:8000
+        - name: REDIS_URL
+          value: redis://redis:6379/0
+        - name: M12_TOKEN_BUDGET
+          valueFrom:
+            configMapKeyRef:
+              name: runtime-config
+              key: M12_TOKEN_BUDGET
+        - name: M12_TOOL_CALL_BUDGET
+          valueFrom:
+            configMapKeyRef:
+              name: runtime-config
+              key: M12_TOOL_CALL_BUDGET
+        - name: M12_STEP_BUDGET
+          valueFrom:
+            configMapKeyRef:
+              name: runtime-config
+              key: M12_STEP_BUDGET
+        - name: M12_COST_BUDGET_USD
+          valueFrom:
+            configMapKeyRef:
+              name: runtime-config
+              key: M12_COST_BUDGET_USD
+        - name: WORKFLOW_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: WORKFLOW_SERVICE_TOKEN
+        resources:
+          requests:
+            cpu: 25m
+            memory: 96Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: orchestrator
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ideation
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: ideation
+  template:
+    metadata:
+      labels:
+        app: ideation
+    spec:
+      containers:
+      - name: ideation
+        image: idea-validator-ideation:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: SCORER_SERVICE_URL
+          value: http://scorer:8000
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ideation
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: ideation
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: validation-agents
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: validation-agents
+  template:
+    metadata:
+      labels:
+        app: validation-agents
+    spec:
+      containers:
+      - name: validation-agents
+        image: idea-validator-validation:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: SCORER_SERVICE_URL
+          value: http://scorer:8000
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: validation-agents
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: validation-agents
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verdict-engine
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: verdict-engine
+  template:
+    metadata:
+      labels:
+        app: verdict-engine
+    spec:
+      containers:
+      - name: verdict-engine
+        image: idea-validator-verdict:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: VERDICT_CONFIG_PATH
+          value: /app/config/verdict-v1.json
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+        volumeMounts:
+        - name: verdict-config
+          mountPath: /app/config/verdict-v1.json
+          subPath: verdict-v1.json
+          readOnly: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+      - name: verdict-config
+        configMap:
+          name: verdict-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: verdict-engine
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: verdict-engine
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scorer
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: scorer
+  template:
+    metadata:
+      labels:
+        app: scorer
+    spec:
+      containers:
+      - name: scorer
+        image: idea-validator-scorer:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: SCORER_MODE
+          value: ollama
+        - name: MODEL_LOAD
+          value: 'true'
+        - name: OLLAMA_URL
+          value: http://host.docker.internal:11434
+        - name: OLLAMA_TEMPERATURE
+          value: '0'
+        - name: OLLAMA_KEEP_ALIVE
+          value: 1m
+        - name: MODEL_CONTEXT_LENGTH
+          value: '2048'
+        - name: MODEL_MAX_NEW_TOKENS
+          value: '256'
+        - name: MODEL_MAX_CONCURRENT_REQUESTS
+          value: '1'
+        - name: MODEL_TIMEOUT_SECONDS
+          value: '220'
+        - name: SCORER_MODEL_VARIANT
+          valueFrom:
+            configMapKeyRef:
+              name: runtime-config
+              key: SCORER_MODEL_VARIANT
+        - name: OLLAMA_MODEL_TAG
+          valueFrom:
+            configMapKeyRef:
+              name: runtime-config
+              key: OLLAMA_MODEL_TAG
+        - name: HOSTED_FALLBACK_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              name: runtime-config
+              key: HOSTED_FALLBACK_ENABLED
+        - name: WORKFLOW_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: WORKFLOW_SERVICE_TOKEN
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      hostAliases:
+      - ip: 192.0.2.1
+        hostnames:
+        - host.docker.internal
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scorer
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: scorer
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: critic
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: critic
+  template:
+    metadata:
+      labels:
+        app: critic
+    spec:
+      containers:
+      - name: critic
+        image: idea-validator-critic:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: WORKFLOW_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: WORKFLOW_SERVICE_TOKEN
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: critic
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: critic
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tool-live
+  namespace: idea-validator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: tool-live
+  template:
+    metadata:
+      labels:
+        app: tool-live
+    spec:
+      containers:
+      - name: tool-live
+        image: idea-validator-tools-live:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        env:
+        - name: TOOL_MODE
+          value: live
+        - name: HOSTED_FALLBACK_ENABLED
+          value: 'false'
+        - name: HOSTED_FALLBACK_MAX_CALLS
+          value: '0'
+        - name: TOOL_ALLOWED_DOMAINS
+          value: hacker-news.firebaseio.com,api.github.com,api.stackexchange.com
+        - name: TOOL_TIMEOUT_SECONDS
+          value: '10'
+        - name: TOOL_REQUESTS_PER_MINUTE
+          value: '120'
+        - name: TOOL_DOMAIN_LIMITS
+          value: '{"api.github.com":6,"api.stackexchange.com":10,"hacker-news.firebaseio.com":120}'
+        - name: WORKFLOW_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: WORKFLOW_SERVICE_TOKEN
+        resources:
+          requests:
+            cpu: 25m
+            memory: 96Mi
+          limits:
+            cpu: 500m
+            memory: 192Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tool-live
+  namespace: idea-validator
+spec:
+  type: ClusterIP
+  selector:
+    app: tool-live
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gateway
+  namespace: idea-validator
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: gateway
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 75
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: idea-validator
+  namespace: idea-validator
+spec:
+  ingressClassName: nginx
+  rules:
+  - http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: web-ui
+            port:
+              number: 8080
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: idea-validator
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: idea-validator-postgres:foundation
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 5432
+        env:
+        - name: POSTGRES_PORT
+          value: '5432'
+        - name: POSTGRES_DB
+          value: idea_validator
+        - name: POSTGRES_USER
+          value: idea_app
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: POSTGRES_PASSWORD
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          exec: &id001
+            command:
+            - sh
+            - -c
+            - pg_isready -U idea_app -d idea_validator
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+        readinessProbe:
+          exec: *id001
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 18
+        args:
+        - postgres
+        - -c
+        - shared_buffers=32MB
+        - -c
+        - work_mem=2MB
+        - -c
+        - maintenance_work_mem=32MB
+        - -c
+        - max_connections=40
+        - -c
+        - max_parallel_workers_per_gather=0
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: idea-validator
+spec:
+  selector:
+    app: postgres
+  ports:
+  - port: 5432
+    targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: idea-validator
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7.4.2-alpine
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 6379
+        env: []
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 250m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          exec: &id001
+            command:
+            - redis-cli
+            - ping
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 12
+        readinessProbe:
+          exec: *id001
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 12
+        command:
+        - redis-server
+        args:
+        - --appendonly
+        - 'yes'
+        - --maxmemory
+        - 48mb
+        - --maxmemory-policy
+        - noeviction
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: idea-validator
+spec:
+  selector:
+    app: redis
+  ports:
+  - port: 6379
+    targetPort: 6379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: qdrant
+  namespace: idea-validator
+spec:
+  serviceName: qdrant
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qdrant
+  template:
+    metadata:
+      labels:
+        app: qdrant
+    spec:
+      containers:
+      - name: qdrant
+        image: qdrant/qdrant:v1.13.2
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 6333
+        env:
+        - name: QDRANT__STORAGE__PERFORMANCE__MAX_SEARCH_THREADS
+          value: '1'
+        - name: QDRANT__STORAGE__OPTIMIZERS__MAX_OPTIMIZATION_THREADS
+          value: '1'
+        volumeMounts:
+        - name: data
+          mountPath: /qdrant/storage
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 192Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        livenessProbe:
+          httpGet: &id001
+            path: /readyz
+            port: 6333
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 12
+        readinessProbe:
+          httpGet: *id001
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 12
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant
+  namespace: idea-validator
+spec:
+  selector:
+    app: qdrant
+  ports:
+  - port: 6333
+    targetPort: 6333
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: profile-migrate
+  namespace: idea-validator
+spec:
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: profile-migrate
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: profile-migrate
+        image: idea-validator-profile:foundation
+        imagePullPolicy: Never
+        command:
+        - python
+        - -m
+        - alembic
+        - -c
+        - services/profile/alembic.ini
+        - upgrade
+        - head
+        env:
+        - name: POSTGRES_HOST
+          value: postgres
+        - name: POSTGRES_PORT
+          value: '5432'
+        - name: POSTGRES_DB
+          value: idea_validator
+        - name: POSTGRES_USER
+          value: idea_app
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: POSTGRES_PASSWORD
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: knowledge-migrate
+  namespace: idea-validator
+spec:
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: knowledge-migrate
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: knowledge-migrate
+        image: idea-validator-knowledge-live:foundation
+        imagePullPolicy: Never
+        command:
+        - python
+        - -m
+        - alembic
+        - -c
+        - services/knowledge_base/alembic.ini
+        - upgrade
+        - head
+        env:
+        - name: POSTGRES_HOST
+          value: postgres
+        - name: POSTGRES_PORT
+          value: '5432'
+        - name: POSTGRES_DB
+          value: idea_validator
+        - name: POSTGRES_USER
+          value: idea_app
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: POSTGRES_PASSWORD
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: niche-migrate
+  namespace: idea-validator
+spec:
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: niche-migrate
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: niche-migrate
+        image: idea-validator-niches:foundation
+        imagePullPolicy: Never
+        command:
+        - python
+        - -m
+        - alembic
+        - -c
+        - services/niche_analyst/alembic.ini
+        - upgrade
+        - head
+        env:
+        - name: POSTGRES_HOST
+          value: postgres
+        - name: POSTGRES_PORT
+          value: '5432'
+        - name: POSTGRES_DB
+          value: idea_validator
+        - name: POSTGRES_USER
+          value: idea_app
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: POSTGRES_PASSWORD
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: retrieval-eval
+  namespace: idea-validator
+spec:
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: retrieval-eval
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+      - name: eval-retrieval-config
+        configMap:
+          name: eval-retrieval-config
+      containers:
+      - name: retrieval-eval
+        image: idea-validator-knowledge-live:foundation
+        imagePullPolicy: Never
+        command:
+        - python
+        - /app/eval/retrieval/run.py
+        env:
+        - name: PYTHONPATH
+          value: /app
+        volumeMounts:
+        - name: eval-retrieval-config
+          mountPath: /app/eval/retrieval
+          readOnly: true
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ingest-freshness
+  namespace: idea-validator
+spec:
+  schedule: 0 3 * * *
+  suspend: true
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: ingest
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: ingest
+            image: idea-validator-ingest:foundation
+            imagePullPolicy: Never
+            env:
+            - name: POSTGRES_HOST
+              value: postgres
+            - name: POSTGRES_PORT
+              value: '5432'
+            - name: POSTGRES_DB
+              value: idea_validator
+            - name: POSTGRES_USER
+              value: idea_app
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+            - name: TOOL_SERVICE_URL
+              value: http://tool-live:8000
+            - name: VECTOR_STORE_URL
+              value: http://qdrant:6333
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                cpu: 500m
+                memory: 768Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-web-ui
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: web-ui
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+    - namespaceSelector: {}
+    ports:
+    - protocol: TCP
+      port: 8080
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: gateway
+    ports:
+    - protocol: TCP
+      port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gateway
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: gateway
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: web-ui
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: profile
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: orchestrator
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: knowledge-live
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: niche-analyst
+    ports:
+    - protocol: TCP
+      port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-profile
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: profile
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: gateway
+  - from:
+    - podSelector:
+        matchLabels:
+          app: orchestrator
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: postgres
+    ports:
+    - protocol: TCP
+      port: 5432
+  - to:
+    - podSelector:
+        matchLabels:
+          app: redis
+    ports:
+    - protocol: TCP
+      port: 6379
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-knowledge-live
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: knowledge-live
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: gateway
+  - from:
+    - podSelector:
+        matchLabels:
+          app: niche-analyst
+  - from:
+    - podSelector:
+        matchLabels:
+          app: orchestrator
+  - from:
+    - podSelector:
+        matchLabels:
+          app: ingest
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: postgres
+    ports:
+    - protocol: TCP
+      port: 5432
+  - to:
+    - podSelector:
+        matchLabels:
+          app: qdrant
+    ports:
+    - protocol: TCP
+      port: 6333
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-niche-analyst
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: niche-analyst
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: gateway
+  - from:
+    - podSelector:
+        matchLabels:
+          app: orchestrator
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: postgres
+    ports:
+    - protocol: TCP
+      port: 5432
+  - to:
+    - podSelector:
+        matchLabels:
+          app: knowledge-live
+    ports:
+    - protocol: TCP
+      port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-orchestrator
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: orchestrator
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: gateway
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: profile
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: knowledge-live
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: niche-analyst
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: ideation
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: validation-agents
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: verdict-engine
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: critic
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: scorer
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: redis
+    ports:
+    - protocol: TCP
+      port: 6379
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ideation
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: ideation
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: orchestrator
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: scorer
+    ports:
+    - protocol: TCP
+      port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-validation-agents
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: validation-agents
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: orchestrator
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: scorer
+    ports:
+    - protocol: TCP
+      port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-scorer
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: scorer
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: orchestrator
+  - from:
+    - podSelector:
+        matchLabels:
+          app: ideation
+  - from:
+    - podSelector:
+        matchLabels:
+          app: validation-agents
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: tool-live
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - ipBlock:
+        cidr: 192.0.2.1/32
+    ports:
+    - protocol: TCP
+      port: 11434
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-critic
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: critic
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: orchestrator
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-verdict-engine
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: verdict-engine
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: orchestrator
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-tool-live
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: tool-live
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: scorer
+  - from:
+    - podSelector:
+        matchLabels:
+          app: ingest
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+        - 127.0.0.0/8
+        - 169.254.0.0/16
+    ports:
+    - protocol: TCP
+      port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-postgres
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: profile
+  - from:
+    - podSelector:
+        matchLabels:
+          app: knowledge-live
+  - from:
+    - podSelector:
+        matchLabels:
+          app: niche-analyst
+  - from:
+    - podSelector:
+        matchLabels:
+          app: ingest
+  - from:
+    - podSelector:
+        matchLabels:
+          app: profile-migrate
+  - from:
+    - podSelector:
+        matchLabels:
+          app: knowledge-migrate
+  - from:
+    - podSelector:
+        matchLabels:
+          app: niche-migrate
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-redis
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: profile
+  - from:
+    - podSelector:
+        matchLabels:
+          app: orchestrator
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-qdrant
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: qdrant
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: knowledge-live
+  - from:
+    - podSelector:
+        matchLabels:
+          app: ingest
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingest
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: ingest
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: tool-live
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: knowledge-live
+    ports:
+    - protocol: TCP
+      port: 8000
+  - to:
+    - podSelector:
+        matchLabels:
+          app: postgres
+    ports:
+    - protocol: TCP
+      port: 5432
+  - to:
+    - podSelector:
+        matchLabels:
+          app: qdrant
+    ports:
+    - protocol: TCP
+      port: 6333
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-profile-migrate
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: profile-migrate
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: postgres
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-knowledge-migrate
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: knowledge-migrate
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: postgres
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-niche-migrate
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: niche-migrate
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: postgres
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-retrieval-eval
+  namespace: idea-validator
+spec:
+  podSelector:
+    matchLabels:
+      app: retrieval-eval
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53

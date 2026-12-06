@@ -601,3 +601,8 @@ AI-assisted commit does not claim that either teammate personally wrote or
 approved the code. No model inference, hosted request or retraining was made.
 
 Codex assisted with the targeted M10 correction and M11 image diagnosis. No human code authorship or review is implied.
+
+
+## Step 7B Kubernetes deployment — 2026-12-06
+
+Codex initiated the `k8s/step7b/render.py` manifest generator and `k8s/step7b/manifests.yaml` on Nisar's `malik-nisarahmad/7b-kubernetes` branch; Antigravity (Gemini) recovered and completed the Kubernetes deployment (fixing `postgres`/`redis` non-root StatefulSet storage permissions, adding `HorizontalPodAutoscaler/gateway`, `Ingress/idea-validator`, `retrieval-eval` Job, `readOnlyRootFilesystem` on `web-ui`, laptop resource bounds, and runtime env parity), deployed all 60 resources plus namespace/default-deny/secrets to the local Calico Minikube cluster, and verified pod readiness, `kubectl top`, Ollama base-model readiness, frontend-to-gateway routing, 7-part Calico NetworkPolicy isolation, and rolling update/rollback. Nisar is the responsible branch/PR owner and Mussa is the requested human reviewer. No personal human review/merge, retraining, dataset regeneration, or Groq/hosted inference request was made.
