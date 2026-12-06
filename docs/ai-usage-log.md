@@ -576,3 +576,20 @@ in the isolated `stackmussa/6g-frontend-integration` worktree. Mussa is the
 responsible branch/PR owner. This log attributes the implementation assistance
 and does not claim Mussa personally typed the code, Nisar reviewed it, or a
 live model evaluation succeeded. No hosted inference or Groq request was made.
+
+## Step 6H integration — 2026-12-06
+
+Codex assisted with integrating the final Step 6D branch into Mussa's Step 6G
+stack, correcting the M3 image manifest packaging, reading the private held-out
+approval sheet and packaged test references, running focused local acceptance,
+and documenting the observed gaps. The updated review sheet and the user's
+confirmation establish Mussa's and Nisar's manual review of 30 held-out
+examples each. They do not establish either teammate's personal authorship of
+Codex-assisted code or reciprocal code review. PR #46's correction commits
+are explicitly attributed to `Codex (AI-assisted)` and were published through
+the Mussa GitHub account on a Nisar-owned branch; the publishing account is not
+presented as code authorship. The integration commit uses the same truthful
+AI-assisted attribution. No training, dataset regeneration, hosted inference,
+or Groq request occurred in this pass.
+
+Codex assisted with the targeted M10 correction and M11 image diagnosis. No human code authorship or review is implied.

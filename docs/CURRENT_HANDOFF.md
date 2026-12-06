@@ -1,4 +1,10 @@
-# Step 6F handoff — 2026-12-06
+# Step 6H handoff — 2026-12-06
+
+The integrated branch is `stackmussa/6h-integration`, based on Step 6G PR #45 and including the final Step 6D PR #46 changes. See [STEP6H.md](STEP6H.md) for observed live results and [STEP6_ACCEPTANCE.md](STEP6_ACCEPTANCE.md) for remaining gates. The default scorer is the original Qwen2.5 3B Q8_0; the final fine-tuned tag is experimental only. PR #46's latest `c7fd80a` passed all four GitHub checks. The integrated M3 image now includes the final manifest needed at startup.
+
+Mussa and Nisar manually approved 30 held-out examples each; all 60 IDs and corrected judgments match the packaged Kaggle test set. No score level 5 exists in the current package. A live base Validate attempt failed downstream of scoring, and no successful Discover, deterministic verdict, history/What-if or connected-browser completed workflow is established by this pass. The live gateway browser test and demo accessibility, themes and recovery passed; live workflow UI acceptance remains open. A strict 100-token budget stopped execution before dispatch and the owner decline canceled the run. No Step 6H hosted inference request was made. Hosted comparison, cost, and valid live fallback remain open. Keep issue #42 open. All eleven existing Step 6 PR heads have passing PR-attached checks, including #43, but no human review submissions. Require reciprocal human PR review and recheck after any retarget before merge. Step 7 work has not started.
+
+## Historical Step 6F handoff
 
 The unmerged Step 6A–6F draft PR stack is #35–#44. Preserve its dependencies and reciprocal review requirement. The Step 6B private-file test failures were replaced with synthetic, version-controlled fixtures on Nisar's Step 6B branch. The final clean Step 6F stack passed 268 tests with 9 skips and both static checks locally. Recheck GitHub Actions after publishing the replayed stack.
 
@@ -9,3 +15,5 @@ No Groq or hosted inference request, Kaggle training action, dataset regeneratio
 ## Step 6G frontend branch — 2026-12-06
 
 Mussa's `stackmussa/6g-frontend-integration` branch starts at verified Step 6F gateway commit `dd3fd51`. It connects the activity timeline, trace, runtime budget, owner approval, claim challenge and evaluation-history reporting to existing M1 endpoints. See [STEP6G.md](STEP6G.md). This isolated branch does not change Step 6D evaluation artifacts or backend/model code. Real model end-to-end acceptance and reciprocal review remain open. Coordinate any later handoff edits with the separate Step 6D session before merge.
+
+Targeted correction: M10 citation schema and competition abstention fixed; stale M11 contract image rebuilt. Base Validate ae513358-b150-4f24-ac5a-cda90529d041 completed. Discover interrupted. See STEP6H.md.

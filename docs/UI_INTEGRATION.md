@@ -1,5 +1,15 @@
 # Step 4 interface, API inventory and Nisar handoff
 
+**Step 6H update (2026-12-06):** The integrated gateway and M3 were exercised
+with the base scorer. Profile and session requests, readiness, trace, metrics,
+budget approval and decline worked on the observed paths. Live Validate ended
+failed with no accepted result; Discover was canceled before completion. The
+Step 6G frontend unit and CI checks passed. The live gateway browser test and
+demo-mode dark/light accessibility, layout and recovery checks passed; 25
+screenshots were captured locally. Complete live workflow activity, challenge,
+budget approval and recovery acceptance remain open. See
+[STEP6H.md](STEP6H.md) and [STEP6_ACCEPTANCE.md](STEP6_ACCEPTANCE.md).
+
 **Step 6G update (2026-12-06):** The historical Step 4 table below remains as
 an original interface snapshot. Current activity, approval, challenge and
 evaluation-history integrations are documented in [STEP6G.md](STEP6G.md).

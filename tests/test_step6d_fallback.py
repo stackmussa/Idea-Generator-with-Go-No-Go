@@ -19,10 +19,12 @@ class Local(OllamaQwen):
         self.metadata['revision'] = 'ollama:test'
         self.outputs = list(outputs)
         self.calls = 0
+        self.schemas = []
 
     def generate(self, system, payload, cancelled: threading.Event | None = None, *, output_schema=None):
         self.calls += 1
         assert isinstance(output_schema, dict) and 'has_support' in output_schema['properties']
+        self.schemas.append(output_schema)
         return self.outputs.pop(0)
 
 
@@ -67,6 +69,45 @@ def test_corrective_local_retry_does_not_call_hosted(monkeypatch):
     with TestClient(create_base_app(local, hosted)) as client:
         response = client.post('/score', json=request().model_dump(mode='json'))
     assert response.status_code == 200 and local.calls == 2 and hosted.calls == 0
+
+
+def test_local_schema_limits_sources_to_supplied_evidence_without_weakening_validation(monkeypatch):
+    monkeypatch.setenv('MODEL_LOAD', 'false')
+    local = Local([json.dumps({'has_support': True, 'reason': 'Unknown source.',
+        'sources': ['E4'], 'quote': None, 'score': 2, 'confidence': .5}), supported()])
+    hosted = Hosted(supported())
+    with TestClient(create_base_app(local, hosted)) as client:
+        response = client.post('/score', json=request().model_dump(mode='json'))
+    assert response.status_code == 200
+    assert response.json()['score'] == 2
+    assert [item['valid_output'] for item in response.json()['model_attempts']] == [False, True]
+    assert all(schema['properties']['sources']['items']['enum'] == ['E1', 'E2', 'E3']
+               for schema in local.schemas)
+    assert hosted.calls == 0
+
+
+def test_repeated_unsupported_competition_level_abstains_with_attempts(monkeypatch):
+    monkeypatch.setenv('MODEL_LOAD', 'false')
+    body = request()
+    direct = body.evidence[0].model_copy(update={
+        'quote': 'Dictate is an iPhone dictation keyboard that cleans up text on-device.'
+    })
+    body = body.model_copy(update={
+        'dimension': 'competition', 'rubric_version': 'competition@step5.v1',
+        'evidence': [direct],
+    })
+    invalid = json.dumps({'has_support': True, 'reason': 'E1 names a matching keyboard.',
+        'sources': ['E1'], 'quote': None, 'score': 3, 'confidence': .5})
+    local = Local([invalid, invalid])
+    hosted = Hosted(supported())
+    with TestClient(create_base_app(local, hosted)) as client:
+        response = client.post('/score', json=body.model_dump(mode='json'))
+    assert response.status_code == 200
+    result = response.json()
+    assert result['score'] is None and result['abstained'] is True
+    assert result['evidence_ids'] == [] and result['confidence'] == 0
+    assert [item['valid_output'] for item in result['model_attempts']] == [False, False]
+    assert hosted.calls == 0
 
 
 def test_local_attempts_include_retry_and_measured_usage(monkeypatch):
