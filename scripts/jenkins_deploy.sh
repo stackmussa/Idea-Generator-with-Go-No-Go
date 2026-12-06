@@ -50,10 +50,23 @@ case "$ACTION" in
   deploy)
     echo "[deploy] Checking cluster secret app-secrets in ${K8S_NAMESPACE}"
     kubectl -n "$K8S_NAMESPACE" get secret app-secrets >/dev/null
+    PRE_IMAGE=$(kubectl -n "$K8S_NAMESPACE" get deploy "$TARGET_SERVICE" -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)
     echo "[deploy] Loading ${IMAGE_REF} into Minikube (${MINIKUBE_CONTAINER})"
     docker save "$IMAGE_REF" | docker exec -i "$MINIKUBE_CONTAINER" ctr -n k8s.io images import -
     echo "[deploy] Rendering Step 7B manifests with OLLAMA_HOST_IP=${OLLAMA_HOST_IP}"
     OLLAMA_HOST_IP="$OLLAMA_HOST_IP" python3 k8s/step7b/render.py
+    if [ -n "$PRE_IMAGE" ]; then
+      TARGET_SERVICE="$TARGET_SERVICE" PRE_IMAGE="$PRE_IMAGE" python3 -c "
+import os, yaml
+from pathlib import Path
+p = Path('k8s/step7b/manifests.yaml')
+docs = list(yaml.safe_load_all(p.read_text()))
+for d in docs:
+    if d and d.get('kind') == 'Deployment' and d['metadata']['name'] == os.environ['TARGET_SERVICE']:
+        d['spec']['template']['spec']['containers'][0]['image'] = os.environ['PRE_IMAGE']
+p.write_text(yaml.safe_dump_all(docs, sort_keys=False))
+"
+    fi
     kubectl apply -f k8s/namespace.yaml
     kubectl apply -f k8s/network-policies/default-deny.yaml
     kubectl apply -f k8s/step7b/manifests.yaml

@@ -1,6 +1,10 @@
-# Step 7B Kubernetes deployment handoff — 2026-12-06
+# Step 7C Jenkins CI/CD handoff — 2026-12-06
 
-Step 7A is merged on `main` (`ba3959b`, PR #49). Step 7B Kubernetes deployment is implemented and verified on the local Calico-enabled Minikube cluster (`idea-validator`) on branch `malik-nisarahmad/7b-kubernetes` for Mussa's review. Step 7 ownership: **7A Docker — Nisar, reviewed by Mussa; 7B Kubernetes — Nisar, reviewed by Mussa; 7C Jenkins CI/CD — Nisar, reviewed by Mussa; 7D frontend deployment — Mussa, reviewed by Nisar; 7E joint acceptance — both, with reciprocal review.** See [STEP7B.md](STEP7B.md) for the deployed Kubernetes resources, laptop sizing, Ollama host mapping, NetworkPolicy verification, HPA/rolling-update/rollback results, and remaining caveats. No Step 7C Jenkins or Step 7D frontend acceptance work was started.
+Step 7B is merged on `main` (`eab3fad`, PR #50). Step 7C Jenkins CI/CD is implemented and verified on the local `jenkins` container (`http://localhost:8085`, job `idea-validator-delivery`) against the `idea-validator` Minikube cluster on branch `malik-nisarahmad/7c-jenkins-cicd` for Mussa's review. Step 7 ownership: **7A Docker — Nisar, reviewed by Mussa; 7B Kubernetes — Nisar, reviewed by Mussa; 7C Jenkins CI/CD — Nisar, reviewed by Mussa; 7D frontend deployment — Mussa, reviewed by Nisar; 7E joint acceptance — both, with reciprocal review.** See [STEP7C.md](STEP7C.md) for the Jenkins tooling image, pipeline stages, `idea-validator-kubeconfig` Secret File credential setup, Builds #1–#4 evidence (green deploy, `retrieval-eval` gate, intentional rollback drill Revision 6 → Revision 7), pre-build image preservation fix, and pod restart/warning notes. No Step 7D frontend deployment acceptance work was started.
+
+## Historical Step 7B handoff
+
+Step 7B deployed all 12 application services, 3 StatefulSets/PVCs, 3 ConfigMaps, 4 Jobs, 1 suspended CronJob, `HorizontalPodAutoscaler/gateway`, `Ingress/idea-validator`, and Calico NetworkPolicies into the `idea-validator` namespace. See [STEP7B.md](STEP7B.md) for cluster verification details.
 
 ## Historical Step 7A handoff
 
