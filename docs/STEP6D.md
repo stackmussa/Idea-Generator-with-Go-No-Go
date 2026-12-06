@@ -26,3 +26,44 @@ Exactly one live Groq call was made through M5's provider code with a public Hac
 - Obtain full base and fine-tuned prediction files locally and compare the same human-confirmed examples using complete M10 semantics.
 - Verify a valid live hosted fallback response and the actual container-to-container path before operational deployment; the current live call was rejected by M10.
 - Do not replace the base default or change M11 verdict rules until the fine-tuned model passes these checks.
+
+## Final 6C run and Step 6D evaluation — 2026-12-06
+
+This section supersedes the older preliminary-only comparison above. The final Kaggle notebook [scd-step6c-final-qlora](https://www.kaggle.com/code/mussaraza/scd-step6c-final-qlora) completed on Mussa's authenticated `mussaraza` account. The saved execution log ends at 3,867.2 seconds; the user-reported run duration is 3,867.8 seconds. The run used two T4 GPUs and the finalized 192/48/60 package. The recorded training configuration used 3 epochs, batch size 1, gradient accumulation 8, learning rate 0.0002, rank-16 LoRA, and 72 optimizer steps. Final training loss was 0.313831; the last recorded validation loss was 0.185820 at step 70. No validation measurement was recorded at step 72. Full settings and provenance are in [STEP6C.md](STEP6C.md).
+
+Only the necessary outputs were downloaded from the 16.68 GB Kaggle result tree. The adapter is 119,801,528 bytes with SHA-256 `28ab227601226ea34f8ba8b5b0c4bc8f5b42fca31bd448987079a7b115fd4929`. The Q8_0 GGUF is 3,285,475,872 bytes with SHA-256 `a25cca39d64aac29846bc727ecb9c71bfcb1c893755a8cf7c5f50e0dbf373ba8`. Local files, predictions and run logs are under the gitignored `data/local/finetune/kaggle_step6c_final_output/`. Public count/checksum metadata is in `config/step6c-final-dataset-manifest.json`; evaluated metrics are in `config/step6c-final-evaluation.json`.
+
+### Held-out comparison
+
+Both saved prediction files contain one record for each of the same 60 human-reviewed test examples. The base produced parseable JSON for 59/60; the final fine-tuned model produced parseable JSON for 39/60. Strict validation of the saved raw prediction objects against the repository's `DimensionScore` schema passed for **0/60 for each model**. These notebook outputs use a different, extra-forbid-incompatible shape; therefore JSON parseability is not M10 validity.
+
+| Measure | Existing base model | Final fine-tuned model |
+| --- | ---: | ---: |
+| Scored pairs / MAE | 19 / 1.7368 | 0 / not available |
+| Within one score point | 52.63% (10/19) | not available |
+| Parseable JSON | 59/60 (98.33%) | 39/60 (65.00%) |
+| Strict M10 `DimensionScore` validity | 0/60 | 0/60 |
+| Numerical outputs with valid evidence IDs | 17/19 | no numerical outputs |
+| Numerical outputs with exact quotations | 16/19 | no numerical outputs |
+| Abstention agreement on parseable outputs | 76.27% (45/59) | 30.77% (12/39) |
+| Mean local generation latency | 13.04 s | 21.87 s |
+| Per-score cost | not measured | not measured |
+
+The 60 references contain 34 numerical judgments and 26 intentional abstentions. The base emitted 19 numerical predictions, 40 null-score outputs, and one malformed output. The fine-tuned model emitted zero numerical predictions, 39 null-score outputs and 21 malformed outputs. The notebook's broad citation-validity rate counts empty citation arrays on abstentions as valid; the scored-only ID and exact-quote measures above separate real citation checks. No comparable hosted-teacher predictions were generated. The older 12-example preliminary MAEs (base 1.5/6 pairs, trial 0.6/5 pairs) used AI-proposed unconfirmed references and the 77/17 dataset, so they are not comparable with this human-reviewed 60-example evaluation.
+
+### Local integration and decision
+
+The Q8_0 model was imported under `scd-step6c-q8:final`. Ollama reports digest `2fca9a7362812a154dfa1e6624c70482264f59083470ca6420b5f6a713a333d3`, size 3,285,476,036 bytes, Qwen2 architecture, and Q8_0 quantization. The original base and `scd-step6c-q8:trial` tags remain installed. `SCORER_MODEL_VARIANT=final` selects the final tag; `base` remains the default and all tags remain digest-pinned.
+
+The final tag passed the adapter's local identity and JSON-schema warm-up at the Step 6F bounded profile (context 2048, output 256, concurrency 1). One focused demand/pain request then followed M10's actual one-correction validation path. The first answer proposed score 4 from one source and was rejected because that demand level requires independent evidence. Its corrected answer abstained but still set `has_support=false` while retaining source E1 and confidence 0.5; M10 rejected it. Thus model loading, constrained JSON generation and runtime bounds are verified, but the model has **not** produced an accepted M10 judgment in this check. No repeated benchmark was run.
+
+Nisar remains the backend owner for model serving; the final-model variant and this AI-assisted change are prepared for his review. Mussa's actual contribution evidenced here is the Kaggle execution through his account, not inferred notebook authorship.
+
+**Default recommendation:** retain the existing base scorer. The final fine-tuned model has lower JSON parseability, 21 malformed outputs, no numerical outputs, and no accepted M10 judgment in the focused path. Training completion and artifact import alone do not justify promotion. The final model is an experimental opt-in tag only.
+
+### Unresolved release gates
+
+- A valid live hosted-fallback response remains outstanding. No Groq or hosted inference API request was made during this task; the earlier rejected live attempt remains the only hosted record.
+- The final model needs a successful controlled M10 response before any runtime selection. Its poor held-out result does not justify another training or benchmark cycle within this Step 6D task.
+- The 6G worktree `output/step6-publication` exists on `stackmussa/6g-frontend-integration` and was left untouched. No matching 6G conversation was visible to message. Coordinate the final-model environment variable with Mussa before frontend integration.
+- Step 6H still needs both members' integrated verification and academic acceptance; this AI-assisted report is not a human model-quality sign-off.

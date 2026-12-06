@@ -1,0 +1,28 @@
+{
+  "dataset_visibility": "private",
+  "record_counts": {
+    "train": 192,
+    "validation": 48,
+    "held_out_test": 60
+  },
+  "held_out_used_for_training": false,
+  "section10_ideas_in_training": 0,
+  "checksums": {
+    "train.jsonl": {
+      "bytes": 538341,
+      "sha256": "39ce7afe4d53001d666bd97c455bc891574c201d88d8d950b8dadf7a68d6d3fb"
+    },
+    "validation.jsonl": {
+      "bytes": 149089,
+      "sha256": "980a05cda45abd695880e2dee47c4e127bfb1adda5f4c07c4b5b8d737525241b"
+    },
+    "test.jsonl": {
+      "bytes": 197650,
+      "sha256": "9b799dd76019366b2751564d39397c98e9061daaa83d6cbfeb7f15dae4347363"
+    },
+    "rubrics-step5.json": {
+      "bytes": 1934,
+      "sha256": "9f802bc010dffc2545c076876995c605885ee754ebf3a9bfa9f7149b2ea1920b"
+    }
+  }
+}

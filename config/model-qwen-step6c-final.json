@@ -1,0 +1,15 @@
+{
+  "model": "Qwen/Qwen2.5-3B-Instruct",
+  "tag": "scd-step6c-q8:final",
+  "digest": "2fca9a7362812a154dfa1e6624c70482264f59083470ca6420b5f6a713a333d3",
+  "size_bytes": 3285476036,
+  "architecture": "qwen2",
+  "quantization": "Q8_0",
+  "parameters": 3085938688,
+  "gguf_sha256": "a25cca39d64aac29846bc727ecb9c71bfcb1c893755a8cf7c5f50e0dbf373ba8",
+  "gguf_bytes": 3285475872,
+  "fine_tuned": true,
+  "status": "experimental_unverified",
+  "training_run": "https://www.kaggle.com/code/mussaraza/scd-step6c-final-qlora",
+  "evaluation": "data/local/finetune/kaggle_step6c_final_output/step6c/comparison_final.json"
+}
