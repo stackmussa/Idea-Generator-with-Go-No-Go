@@ -86,3 +86,6 @@ character. Profile selectors support 5–20 skills, interest suggestions and
 custom per-student entries. Future contracts are drafts for counterpart review, not
 live API claims. Progress and publication/review status remain in
 [the existing AI/progress log](docs/ai-usage-log.md).
+
+## Final submission
+See [launch and submission instructions](docs/submission/SUBMIT.md), [final report](docs/submission/REPORT.md), [traceability](docs/submission/TRACEABILITY.md), and [Step 7E acceptance](docs/STEP7E.md).
