@@ -65,6 +65,13 @@ services:
     environment:
       SCORER_MODE: mock
     mem_limit: 128m
+  critic:
+    profiles: [step6]
+    build:
+      context: .
+      dockerfile: services/critic/Dockerfile
+    image: idea-validator-critic:${IMAGE_TAG:-foundation}
+    mem_limit: 128m
   orchestrator:
     profiles: [step2]
     build:

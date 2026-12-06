@@ -11,11 +11,13 @@ import httpx
 
 from shared.contracts import IdeaInput
 from shared.decision import (
+    BudgetApproval,
     Decision,
     DecisionInput,
     EvaluatedIdea,
     EvidenceSnapshot,
     ModelContext,
+    Objection,
     PersistEvaluation,
     ProductRun,
     RunEvent,
@@ -26,11 +28,13 @@ from shared.niches import CardPage, NicheAnalysis
 from shared.grounding import select_evidence
 from services.ideation.app import IdeasInput, IdeasResult
 from services.validation.app import ValidationInput
+from services.critic.app import CheckRequest, CheckResponse, Claim
 
 TERMINAL = {"completed", "failed", "cancelled"}
 logger = logging.getLogger("uvicorn.error.orchestrator")
 NEXT = {
-    "queued": {"retrieving", "awaiting_clarification", "cancelled", "failed"},
+    "queued": {"retrieving", "awaiting_clarification", "awaiting_approval", "cancelled", "failed"},
+    "awaiting_approval": {"retrieving", "awaiting_clarification", "cancelled", "failed"},
     "awaiting_clarification": {"retrieving", "cancelled", "failed"},
     "retrieving": {"ideating", "scoring", "failed", "cancelled"},
     "ideating": {"debating", "failed", "cancelled"},
@@ -153,6 +157,34 @@ class ProductDependencies:
         response.raise_for_status()
         return Decision.model_validate(response.json())
 
+    async def critic_check(self, objections: list[Objection], snapshot: EvidenceSnapshot) -> CheckResponse:
+        if not objections:
+            return CheckResponse(results=[])
+        request = CheckRequest(
+            claims=[Claim(text=item.claim, evidence_ids=[item.evidence_id], quote=item.quote)
+                    for item in objections],
+            evidence=snapshot.items,
+            snapshot=snapshot,
+        )
+        response = await self.clients["critic"].post(
+            "/check", json=request.model_dump(mode="json")
+        )
+        response.raise_for_status()
+        checked = CheckResponse.model_validate(response.json())
+        if len(checked.results) != len(objections):
+            raise ValueError("Critic omitted an objection")
+        for objection, result in zip(objections, checked.results, strict=True):
+            if (result.text != objection.claim
+                    or result.supported != (result.status == "defend")
+                    or not set(result.evidence_ids) <= {objection.evidence_id}):
+                raise ValueError("Critic response provenance mismatch")
+        return checked
+
+    async def check_objections(self, objections: list[Objection], snapshot: EvidenceSnapshot) -> list[Objection]:
+        checked = await self.critic_check(objections, snapshot)
+        return [item for item, result in zip(objections, checked.results)
+                if result.status == "defend" and result.evidence_ids == [item.evidence_id]]
+
     async def persist(self, request: PersistEvaluation) -> EvaluatedIdea:
         response = await self.clients["profile"].post(
             "/internal/evaluations", json=request.model_dump(mode="json")
@@ -213,6 +245,21 @@ class ProductRuntime:
             updated_at=now(),
         )
         await self.deps.save(run)
+        estimate = (5376 if request.kind == "discover" else 3072, 25, 12,
+                    0.01 if os.getenv("HOSTED_FALLBACK_ENABLED", "false") == "true" else 0.0)
+        limits = (int(os.getenv("M12_TOKEN_BUDGET", "6000")),
+                  int(os.getenv("M12_TOOL_CALL_BUDGET", "30")),
+                  int(os.getenv("M12_STEP_BUDGET", "15")),
+                  float(os.getenv("M12_COST_BUDGET_USD", "0.05")))
+        if any(required > available for required, available in zip(estimate, limits)):
+            from datetime import timedelta
+            run.budget_approval = BudgetApproval(
+                approval_id=uuid4(), user_id=run.user_id,
+                estimated_tokens=estimate[0], estimated_tool_calls=estimate[1],
+                estimated_steps=estimate[2], estimated_cost_usd=estimate[3],
+                expires_at=(datetime.now(UTC) + timedelta(minutes=15)).isoformat(),
+            )
+            return await self.event(run, "awaiting_approval", "Budget approval required before work starts.")
         if (
             request.kind != "discover"
             and request.idea
@@ -232,6 +279,31 @@ class ProductRuntime:
         task = asyncio.create_task(self.execute(run))
         self.tasks[run.run_id] = task
         task.add_done_callback(lambda done: self.tasks.pop(run.run_id, None))
+
+    async def resolve_approval(self, run_id: UUID, user_id: UUID, approval_id: UUID,
+                               approve: bool) -> ProductRun:
+        async with self.start_lock:
+            run = await self.deps.load(run_id, user_id)
+            approval = run.budget_approval if run is not None else None
+            if (run is None or run.status != "awaiting_approval" or approval is None
+                    or approval.approval_id != approval_id or approval.user_id != user_id
+                    or approval.approved or approval.declined):
+                raise ValueError("Approval is unavailable")
+            if datetime.now(UTC) >= datetime.fromisoformat(approval.expires_at):
+                raise ValueError("Approval expired")
+            if not approve:
+                approval.declined = True
+                return await self.event(run, "cancelled", "Budget request declined by the owner.")
+            if len(self.tasks) >= self.capacity:
+                raise RuntimeError("Workflow capacity is full")
+            approval.approved = True
+            if (run.request.kind != "discover" and run.request.idea
+                    and len(run.request.idea.text.split()) < 8 and not run.request.clarification):
+                run.question = "Who is the first user, what outcome is in scope, and which integrations/data are required?"
+                return await self.event(run, "awaiting_clarification", "Budget approved; scope clarification required.")
+            run = await self.event(run, "retrieving", "Budget approved by the owner; workflow resumed.")
+            self.launch(run)
+            return run
 
     async def answer(self, run_id: UUID, user_id: UUID, text: str) -> ProductRun:
         async with self.start_lock:
@@ -277,14 +349,14 @@ class ProductRuntime:
         run = await self.deps.load(run_id, user_id)
         if (
             run
-            and run.status not in TERMINAL | {"awaiting_clarification"}
+            and run.status not in TERMINAL | {"awaiting_clarification", "awaiting_approval"}
             and run_id not in self.tasks
         ):
             # A worker can finish while the storage read is in flight. Its task
             # disappears only after the terminal event is saved; read again before
             # labeling the durable run as interrupted by a restart.
             latest = await self.deps.load(run_id, user_id)
-            if latest is None or latest.status in TERMINAL | {"awaiting_clarification"}:
+            if latest is None or latest.status in TERMINAL | {"awaiting_clarification", "awaiting_approval"}:
                 return latest
             run = latest
             run.error = "runtime_restarted"
@@ -369,9 +441,8 @@ class ProductRuntime:
                     logger.info("M9 assessment received for run %s", run.run_id)
                     from shared.decision import Objection
 
-                    assessed.objections = [
-                        Objection.model_validate(o) for o in objections.get(idea.title, [])
-                    ]
+                    proposed = [Objection.model_validate(o) for o in objections.get(idea.title, [])]
+                    assessed.objections = await self.deps.check_objections(proposed, snapshot)
                     logger.info("Requesting M11 verdict for run %s", run.run_id)
                     decision = await self.deps.verdict(assessed)
                     logger.info("M11 verdict received for run %s", run.run_id)
@@ -451,4 +522,5 @@ def service_origins() -> dict[str, str]:
         "validation": os.getenv("VALIDATION_SERVICE_URL", "http://validation-agents:8000"),
         "verdict": os.getenv("VERDICT_SERVICE_URL", "http://verdict-engine:8000"),
         "scorer": os.getenv("SCORER_SERVICE_URL", "http://scorer:8000"),
+        "critic": os.getenv("CRITIC_SERVICE_URL", "http://critic:8000"),
     }
