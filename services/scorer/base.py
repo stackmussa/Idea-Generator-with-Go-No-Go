@@ -7,9 +7,11 @@ import httpx
 import os
 import re
 import threading
+import time
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
 from typing import Annotated, Any, Literal
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -26,6 +28,7 @@ from services.scorer.provider import (
 from services.scorer.ollama import OllamaQwen, OllamaSettings
 from services.scorer.hosted import HostedScorerFallback
 from shared.api import configure_api, error_response
+from shared.agentops import ModelAttempt, hosted_cost, local_cost, local_rates
 from shared.contracts import Contract
 from shared.decision import BaseScoreRequest, Candidate, ModelTask, ModelTaskResult, Objection
 from shared.scoring import DimensionScore, ScoredFact
@@ -157,6 +160,7 @@ async def infer(
     prompt: str,
     payload: dict[str, object],
     schema: dict[str, Any],
+    measurements: dict[str, int] | None = None,
 ) -> str:
     cancelled = threading.Event()
 
@@ -169,13 +173,17 @@ async def infer(
 
     watch = asyncio.create_task(disconnect())
     try:
-        if isinstance(runtime, OllamaQwen):
-            task = asyncio.to_thread(
-                runtime.generate, prompt, payload, cancelled,
-                output_schema=schema,
-            )
-        else:
-            task = asyncio.to_thread(runtime.generate, prompt, payload, cancelled)
+        def generate() -> str:
+            if isinstance(runtime, OllamaQwen):
+                runtime.last_metrics = {}
+                try:
+                    return runtime.generate(prompt, payload, cancelled, output_schema=schema)
+                finally:
+                    if measurements is not None:
+                        measurements.update(runtime.last_metrics)
+            return runtime.generate(prompt, payload, cancelled)
+
+        task = asyncio.to_thread(generate)
         return await asyncio.wait_for(task, timeout=runtime.settings.deadline + 1)
     finally:
         cancelled.set()
@@ -339,6 +347,17 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None,
             )
         return f"{MODEL}@{REVISION}:ctx={settings.context},out={settings.output}:bf16-base"
 
+    def local_attempt(measurements: dict[str, int], started: float,
+                      retry: bool, valid: bool) -> ModelAttempt:
+        input_tokens = measurements.get("prompt_eval_count")
+        output_tokens = measurements.get("eval_count")
+        return ModelAttempt(attempt_id=uuid4(),
+            provider="ollama" if isinstance(runtime, OllamaQwen) else "native",
+            model=model_label(), input_tokens=input_tokens, output_tokens=output_tokens,
+            latency_ms=round((time.monotonic() - started) * 1000),
+            retry=retry, valid_output=valid,
+            cost_usd=local_cost(input_tokens, output_tokens))
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.model_error = "model_not_loaded"
@@ -366,6 +385,8 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None,
             {
                 "status": "ready" if available else "unavailable",
                 **runtime.metadata,
+                "hosted_fallback_enabled": fallback.enabled,
+                "token_rates_usd_per_million": list(local_rates()),
                 "reason": None if available else (request.app.state.model_error or "model_unavailable"),
             },
             status_code=200 if available else 503,
@@ -466,13 +487,21 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None,
                 "Omit gate and gate_quote unless the excerpt shows the same features and users. "
                 "Then copy the product name and the short supporting quote verbatim."
             )
+        attempts: list[ModelAttempt] = []
         for attempt in range(2):
+            measured: dict[str, int] = {}
+            started = time.monotonic()
             try:
-                raw = await infer(runtime, request, system, payload, schema)
+                raw = await infer(runtime, request, system, payload, schema, measured)
                 if aliases is not None:
-                    return local_judgment(raw, body, model_label(), aliases)
-                return parse_score(raw, body, model_label())
+                    judged = local_judgment(raw, body, model_label(), aliases)
+                else:
+                    judged = parse_score(raw, body, model_label())
+                attempts.append(local_attempt(measured, started, attempt > 0, True))
+                judged.model_attempts = attempts
+                return judged
             except ValueError as error:
+                attempts.append(local_attempt(measured, started, attempt > 0, False))
                 reason = rejection_reason(error)
                 logger.warning("Rejected score output attempt %s: %s", attempt + 1, reason)
                 if (
@@ -494,6 +523,7 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None,
                         model=model_label(),
                         mock=False,
                         abstained=True,
+                        model_attempts=attempts,
                     )
                 if attempt == 0:
                     payload["correction"] = (
@@ -501,22 +531,36 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None,
                         "and supplied sources. Omit uncertain optional facts. Abstain if unsupported."
                     )
             except (ModelUnavailable, OSError, RuntimeError) as error:
+                attempts.append(local_attempt(measured, started, attempt > 0, False))
                 logger.warning("Local score inference unavailable: %s", error)
                 return error_response(
-                    request, 503, "dependency_unavailable", "Configured local model is unavailable"
+                    request, 503, "dependency_unavailable", "Configured local model is unavailable",
+                    attempts,
                 )
         if aliases is not None and fallback.enabled:
+            started = time.monotonic()
             try:
                 result = await fallback.complete(system, payload)
-                logger.info('Hosted fallback response model=%s latency_ms=%d prompt_tokens=%d completion_tokens=%d',
+                logger.info('Hosted fallback response model=%s latency_ms=%d prompt_tokens=%s completion_tokens=%s',
                     result.model, result.latency_ms, result.prompt_tokens, result.completion_tokens)
                 judged = local_judgment(result.raw, body,
                     f'{result.model}:groq-via-m5', aliases)
+                attempts.append(ModelAttempt(attempt_id=uuid4(), provider="groq",
+                    model=result.model, input_tokens=result.prompt_tokens,
+                    output_tokens=result.completion_tokens, latency_ms=result.latency_ms,
+                    retry=True, fallback=True, valid_output=True,
+                    cost_usd=hosted_cost(result.prompt_tokens, result.completion_tokens)))
+                judged.model_attempts = attempts
                 return judged
             except (ValueError, httpx.HTTPError, RuntimeError) as error:
+                attempts.append(ModelAttempt(attempt_id=uuid4(), provider="groq",
+                    model=getattr(fallback, "model", "unknown"),
+                    latency_ms=round((time.monotonic() - started) * 1000),
+                    retry=True, fallback=True, valid_output=False))
                 logger.warning('Hosted fallback unavailable or invalid: %s', rejection_reason(error) if isinstance(error, ValueError) else type(error).__name__)
         return error_response(
-            request, 502, "dependency_unavailable", "Model output failed validation twice"
+            request, 502, "dependency_unavailable", "Model output failed validation twice",
+            attempts,
         )
 
     @app.post("/generate", response_model=ModelTaskResult)
@@ -558,7 +602,10 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None,
         )
         allowed = {e.evidence_id for e in body.context.evidence if not e.synthetic}
         correction = ""
+        attempts: list[ModelAttempt] = []
         for attempt in range(2):
+            measured: dict[str, int] = {}
+            started = time.monotonic()
             try:
                 payload = body.model_dump(mode="json")
                 payload["context"] = {
@@ -576,7 +623,7 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None,
                 }
                 raw = await infer(
                     runtime, request, prompt + correction, payload,
-                    (LocalCandidateGeneration if select else schema).model_json_schema(),
+                    (LocalCandidateGeneration if select else schema).model_json_schema(), measured,
                 )
                 result: CandidateGeneration | SkepticGeneration
                 if select:
@@ -605,10 +652,11 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None,
                     )
                     if cited is None or result.objection.quote not in cited.quote:
                         raise ValueError("Objection does not quote supplied evidence")
-                return ModelTaskResult(
-                    candidate=result.candidate, objection=result.objection, model=model_label()
-                )
+                attempts.append(local_attempt(measured, started, attempt > 0, True))
+                return ModelTaskResult(candidate=result.candidate, objection=result.objection,
+                                       model=model_label(), model_attempts=attempts)
             except ValueError as error:
+                attempts.append(local_attempt(measured, started, attempt > 0, False))
                 logger.warning(
                     "Rejected generation output attempt %s: %s",
                     attempt + 1,
@@ -618,10 +666,13 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None,
                     break
                 correction = " Correct the rejected answer: " + rejection_reason(error) + "."
             except (ModelUnavailable, OSError, RuntimeError) as error:
+                attempts.append(local_attempt(measured, started, attempt > 0, False))
                 logger.warning("Local generation unavailable: %s", error)
                 return error_response(
-                    request, 503, "dependency_unavailable", "Configured local model is unavailable"
+                    request, 503, "dependency_unavailable", "Configured local model is unavailable",
+                    attempts,
                 )
-        return error_response(request, 502, "dependency_unavailable", "Invalid generated JSON")
+        return error_response(request, 502, "dependency_unavailable", "Invalid generated JSON",
+                              attempts)
 
     return app

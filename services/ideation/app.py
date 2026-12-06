@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import Field
 
 from shared.api import configure_api, error_response
+from shared.agentops import ModelAttempt, ModelUsageFailure
 from shared.contracts import Contract
 from shared.decision import Candidate, ModelContext, ModelTask, ModelTaskResult, Objection
 
@@ -25,6 +26,7 @@ class IdeasResult(Contract):
     discarded: list[str]
     rounds: int
     candidate_objections: dict[str, list[Objection]] = Field(default_factory=dict)
+    model_attempts: list[ModelAttempt] = Field(default_factory=list)
 
 
 async def brainstorm(body: IdeasInput, client: httpx.AsyncClient) -> IdeasResult:
@@ -33,6 +35,7 @@ async def brainstorm(body: IdeasInput, client: httpx.AsyncClient) -> IdeasResult
     discarded = []
     rounds = 0
     scoped: dict[str, list[Objection]] = {}
+    model_attempts: list[ModelAttempt] = []
     allowed = {e.evidence_id: e for e in body.context.evidence if not e.synthetic}
     if not allowed:
         return IdeasResult(
@@ -47,8 +50,18 @@ async def brainstorm(body: IdeasInput, client: httpx.AsyncClient) -> IdeasResult
             {"task": name, "context": body.context, "candidate": candidate, "round": round_number}
         )
         response = await client.post("/generate", json=request.model_dump(mode="json"))
+        if response.is_error:
+            try:
+                model_attempts.extend(ModelAttempt.model_validate(item) for item in
+                                      response.json().get("model_attempts", []))
+            except ValueError:
+                pass
+            if model_attempts:
+                raise ModelUsageFailure(model_attempts)
+            response.raise_for_status()
         response.raise_for_status()
         result = ModelTaskResult.model_validate(response.json())
+        model_attempts.extend(result.model_attempts)
         if result.candidate and not set(result.candidate.evidence_ids) <= set(allowed):
             raise ValueError("Generated candidate has ungrounded evidence")
         return result
@@ -106,6 +119,7 @@ async def brainstorm(body: IdeasInput, client: httpx.AsyncClient) -> IdeasResult
         discarded=discarded,
         rounds=rounds,
         candidate_objections=scoped,
+        model_attempts=model_attempts,
     )
 
 
@@ -145,6 +159,9 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def discover(body: IdeasInput, request: Request) -> IdeasResult | JSONResponse:
         try:
             return await brainstorm(body, request.app.state.scorer)
+        except ModelUsageFailure as error:
+            return error_response(request, 503, "dependency_unavailable", "Idea generation failed",
+                                  error.attempts)
         except (httpx.HTTPError, ValueError):
             return error_response(request, 503, "dependency_unavailable", "Idea generation failed")
 

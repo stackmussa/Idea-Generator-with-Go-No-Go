@@ -1,9 +1,7 @@
 # Step 6F handoff — 2026-12-06
 
-This branch depends on the unmerged Step 6A–6E draft PR stack (#35–#41). Do not rebase it onto main without preserving those dependencies.
+The unmerged Step 6A–6F draft PR stack is #35–#44. Preserve its dependencies and reciprocal review requirement. The Step 6B private-file test failures were replaced with synthetic, version-controlled fixtures on Nisar's Step 6B branch. The clean Step 6C checkout passed 242 tests with 9 skips and both static checks after training-source CI repair. Recheck GitHub Actions after publishing the replayed stack.
 
-M13 records top-level agent/tool lifecycle entries inside the durable M2 workflow payload. M1 exposes owned trace and metric reads. The only confirmed focused Step 6F test is recorded in `docs/STEP6F.md`. Existing Step 6D and 6E focused results remain historical and were not repeated in this work.
+M13 persists M3 service lifecycle and relayed M8/M9/M10 model attempts, including retries, fallback, measured usage and explicit missing data. M3 reserves conservative local model ceilings before service dispatch, reconciles only complete measurements, and retains a failed call's reservation. M2 uses revision checks to prevent duplicate or stale accounting writes. Hosted fallback is refused for strict-budget workflows. M1 exposes owned run trace/metrics and stored evaluation-history drift. See `STEP6F.md` and `STEP6E.md`.
 
-**Step 6E token and cost enforcement remains open.** M3 still lacks complete per-attempt usage from M8/M9/M10 and a guaranteed upper bound for every provider call. Tool and step counting is enforced at the top-level M3 dispatch boundary, while token and cost fields are unavailable. Do not claim full runtime budget safety. Human review, CI and live integration remain pending.
-
-No Groq request, training run or final Kaggle session operation was made in Step 6F. The base Ollama scorer and M11 rules remain unchanged. Mussa's Step 6G frontend work has not begun on this branch.
+No Groq or hosted inference request, Kaggle training action, dataset regeneration, or model retraining was performed for these changes. The default scorer and M11 deterministic verdict remain unchanged. Live integrated evaluation, production load behavior, PR checks, and reciprocal human reviews remain pending. Keep issue #42 open until material acceptance requirements are verified.

@@ -132,6 +132,9 @@ def test_two_invalid_outputs_fail_without_scores() -> None:
         response = client.post("/score", json=request().model_dump(mode="json"))
         assert response.status_code == 502 and provider.calls == 2
         assert "score" not in response.json()
+        attempts = response.json()["model_attempts"]
+        assert len(attempts) == 2 and attempts[1]["retry"]
+        assert all(item["input_tokens"] is None for item in attempts)
 
 
 @pytest.mark.parametrize("task", ["ideator", "gap_analyst", "skeptic"])
@@ -167,6 +170,7 @@ def test_generation_requires_the_task_schema_and_keeps_quote_validation(task: st
         )
         assert response.status_code == 200 and provider.calls == 2
         assert response.json()["candidate"] == valid["candidate"]
+        assert [item["valid_output"] for item in response.json()["model_attempts"]] == [False, True]
 
 
 def test_offline_and_missing_evidence_are_distinct() -> None:

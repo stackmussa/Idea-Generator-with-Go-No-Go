@@ -89,8 +89,8 @@ class GroqFallback:
                 if not isinstance(raw, str) or not raw:
                     raise ValueError('empty completion')
                 return HostedCompletionResponse(raw=raw, model=self.model,
-                    prompt_tokens=int(usage.get('prompt_tokens') or 0),
-                    completion_tokens=int(usage.get('completion_tokens') or 0),
+                    prompt_tokens=int(usage['prompt_tokens']) if usage.get('prompt_tokens') is not None else None,
+                    completion_tokens=int(usage['completion_tokens']) if usage.get('completion_tokens') is not None else None,
                     latency_ms=round((time.monotonic()-started)*1000))
             except (KeyError, IndexError, TypeError, ValueError) as error:
                 raise HTTPException(503, 'hosted_response_unavailable') from error

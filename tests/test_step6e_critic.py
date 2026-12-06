@@ -149,7 +149,7 @@ def test_budget_pause_owner_approval_and_safe_continuation(monkeypatch) -> None:
         run = await runtime.start(request)
         assert run.status == "awaiting_approval" and not launched
         approval = run.budget_approval
-        assert approval is not None and approval.estimated_tokens == 3072
+        assert approval is not None and approval.estimated_tokens == 12 * (2048 + 256)
         with pytest.raises(ValueError):
             await runtime.resolve_approval(run.run_id, uuid4(), approval.approval_id, True)
         resumed = await runtime.resolve_approval(run.run_id, run.user_id,
@@ -170,6 +170,7 @@ def test_completed_run_accepts_only_append_only_challenge(engine: Engine, monkey
         body = decision_input()
         body.profile.user_id = UUID(user)
         run = ProductRun(
+            revision=1,
             run_id=uuid4(), user_id=body.profile.user_id,
             kind="validate", status="completed",
             request=Step5Request(kind="validate", profile=body.profile, idea=body.idea),
@@ -189,8 +190,9 @@ def test_completed_run_accepts_only_append_only_challenge(engine: Engine, monkey
             status="defend", evidence_ids=[item.evidence_id],
             at="2026-12-06T00:00:01+00:00",
         ))
+        updated.revision = 2
         assert client.put(path, json=updated.model_dump(mode="json"), headers=headers).status_code == 200
-        assert client.put(path, json=updated.model_dump(mode="json"), headers=headers).status_code == 200
+        assert client.put(path, json=updated.model_dump(mode="json"), headers=headers).status_code == 409
         changed = updated.model_copy(deep=True)
         changed.request.idea.title = "Changed after completion"
         assert client.put(path, json=changed.model_dump(mode="json"), headers=headers).status_code == 409

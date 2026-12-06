@@ -22,14 +22,10 @@ The `challenge_id` must be stable across client retries. A rejected or insuffici
 
 ## Configuration and limits
 
-`docker-compose.step5.yml` wires the M12 service, the shared internal workflow token and M3's `M12_TOKEN_BUDGET` (default 6000), `M12_TOOL_CALL_BUDGET` (30), `M12_STEP_BUDGET` (15) and `M12_COST_BUDGET_USD` (0.05). Estimates are currently 3072 tokens for Validate/What-if or 5376 for Discover, 25 tool calls, 12 steps, and 0.01 USD when hosted fallback is enabled. Approval allows that estimated work; no paid usage is implicitly authorized.
-
-**Remaining blocker:** these estimates are admission checks, not measured per-call token/cost counters. The current M9/M10 response contracts do not return complete usage to M3. A model request could exceed the estimate. Strict live per-run token/cost accounting and in-flight budget stops therefore remain unverified. The existing M5 hosted fallback has its separate call cap and quota controls. This limit must be resolved before claiming full budget enforcement or production acceptance.
-
-Step 6F added durable run traces and top-level tool/step counts. It did not remove this token/cost blocker. See `STEP6F.md`.
+`docker-compose.step5.yml` wires the M12 service, the shared internal workflow token and M3's `M12_TOKEN_BUDGET` (default 60000), `M12_TOOL_CALL_BUDGET` (30), `M12_STEP_BUDGET` (15) and `M12_COST_BUDGET_USD` (0.05). Step 6F replaced the old token estimate with a conservative maximum of 2304 tokens per bounded local model attempt, including retries. Validate/What-if reserve up to 27648 tokens; Discover with two candidates can require up to 119808 and therefore pauses under the default limit. The cost estimate derives from configured local rates. Hosted fallback is refused by strict-budget workflows until a guaranteed cost ceiling exists. Approval raises limits only to the displayed estimate; decline cancels execution. M2 revision checks reject stale concurrent saves. See `STEP6F.md` for measurement behavior and remaining live verification limits.
 
 ## Focused verification
 
 `python -m pytest -q tests/test_step6e_critic.py tests/test_verdict_engine.py` → **32 passed**, one Starlette TestClient deprecation warning. `python -m pytest -q tests/test_step5_workflow.py` → **11 passed**. Controlled checks cover exact supported and unsupported claims, canonical snapshot tampering, an instruction-bearing canonical source, internal token protection, accepted objection recalculation through M11, owner-only challenge with idempotent durable record, completed-run immutability, approval/decline and wrong-owner/repeated approvals. No live model, hosted API, Docker or browser run was made for Step 6E.
 
-Codex assisted with the implementation. Nisar owns M12 and M3 integration. Mussa owns M1. Both need to review shared contracts. The counts above are historical backend results. Live integration, public gateway verification and reciprocal human review remain open.
+Nisar owns M12 and M3 integration. Mussa owns M1. Both need to review shared contracts. The counts above are historical backend results; Step 6F focused verification is recorded in `STEP6F.md`. Live integration, public gateway verification and reciprocal human review remain open.
