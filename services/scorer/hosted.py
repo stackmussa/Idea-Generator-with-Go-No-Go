@@ -15,7 +15,7 @@ class HostedScorerFallback:
             raise ValueError('Hosted fallback must route through the private M5 service')
         self.transport = transport
 
-    async def complete(self, system: str, payload: dict) -> HostedCompletionResponse:
+    async def complete(self, system: str, payload: dict[str, object]) -> HostedCompletionResponse:
         if not self.enabled or len(self.token) < 32:
             raise ValueError('hosted_fallback_unavailable')
         async with httpx.AsyncClient(timeout=95, follow_redirects=False,

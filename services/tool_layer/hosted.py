@@ -1,7 +1,6 @@
 """Bounded Groq completion through M5; the scorer has no external egress."""
 import asyncio
 import json
-import os
 import time
 import re
 from email.utils import parsedate_to_datetime

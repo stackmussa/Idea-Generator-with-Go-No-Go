@@ -58,7 +58,8 @@ def create_app(
         if len(token) < 32 or request.headers.get('X-Workflow-Token') != token:
             from fastapi import HTTPException
             raise HTTPException(403, 'internal_auth_required')
-        return await request.app.state.hosted.complete(body)
+        hosted: GroqFallback = request.app.state.hosted
+        return await hosted.complete(body)
 
     return app
 
