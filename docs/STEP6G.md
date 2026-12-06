@@ -12,6 +12,9 @@ or live model evaluation.
   shows current agent and backend-reported progress, and stops polling on a
   terminal run. Users can pause and reconnect. A link from each run opens the
   activity page for that run.
+- The existing synthetic activity preview remains available only in demo
+  mode. Its stop, retry and approval controls remain local presentation
+  fixtures and never call M1.
 - The trace displays agent lifecycle, tool/model attempts, retries, fallbacks,
   provider/model, latency, tokens, measured cost and failures when present.
   Missing measurements remain **Unavailable**. The budget panel separates

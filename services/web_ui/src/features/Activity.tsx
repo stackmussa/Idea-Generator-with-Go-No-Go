@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useWorkspace } from "../app/Workspace";
+import { ActivityPreview } from "./ActivityPreview";
 import { AppLink, Button, ErrorState, PageHeading, Panel, Status } from "../components/ui";
 import { evaluationMetricsSchema, runEventsSchema, runMetricsSchema, runSchema,
   traceSchema, type ProductRun, type TraceReport } from "../services/product-contracts";
@@ -175,6 +176,7 @@ export function ActivityPage() {
     event.preventDefault();
     if (/^[0-9a-f-]{36}$/i.test(input)) setParams({ run: input });
   }
+  if (demo) return <ActivityPreview />;
   return <>
     <PageHeading eyebrow="The work behind the answer" title="Agent activity" description="Saved run events, usage and evaluation history."><Status state={demo ? "demo" : "connected"} /></PageHeading>
     {demo ? <Panel><p>Demo mode contains no live telemetry.</p><Button onClick={() => setDemo(false)}>View live activity</Button></Panel> : <>
