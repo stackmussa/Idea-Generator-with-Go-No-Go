@@ -1,6 +1,10 @@
-# Step 7C Jenkins CI/CD handoff — 2026-12-06
+# Step 7D Frontend deployment handoff — 2026-12-06
 
-Step 7B is merged on `main` (`eab3fad`, PR #50). Step 7C Jenkins CI/CD is implemented and verified on the local `jenkins` container (`http://localhost:8085`, job `idea-validator-delivery`) against the `idea-validator` Minikube cluster on branch `malik-nisarahmad/7c-jenkins-cicd` for Mussa's review. Step 7 ownership: **7A Docker — Nisar, reviewed by Mussa; 7B Kubernetes — Nisar, reviewed by Mussa; 7C Jenkins CI/CD — Nisar, reviewed by Mussa; 7D frontend deployment — Mussa, reviewed by Nisar; 7E joint acceptance — both, with reciprocal review.** See [STEP7C.md](STEP7C.md) for the Jenkins tooling image, pipeline stages, `idea-validator-kubeconfig` Secret File credential setup, Builds #1–#4 evidence (green deploy, `retrieval-eval` gate, intentional rollback drill Revision 6 → Revision 7), pre-build image preservation fix, and pod restart/warning notes. No Step 7D frontend deployment acceptance work was started.
+Step 7C is merged on `main` (`4e1f1c3`, PR #51). Step 7D frontend deployment verification is complete on branch `stackmussa/7d-frontend-deployment` (owned by `stackmussa`, pending manual review by `malik-nisarahmad`) against the live `idea-validator` Minikube cluster (`deploy/web-ui` running `idea-validator-web-ui:3b9f8c7` proxying `/api` to `gateway:8000`). See [STEP7D.md](STEP7D.md) for verified `/health`, `/ready`, `/config.js`, same-origin `/api/*` routing, zero-cookie in-memory Bearer + Redis session revocation, M11 `verdict-engine` (`m11@v1`) / base Ollama (`qwen2.5:3b-instruct-q8_0`) readiness, dark/light theme and axe WCAG Playwright checks, and honest scope limits (`Ingress` controller disabled on 3 GiB VM so verified via `kubectl port-forward`; empty Postgres `knowledge.cards=0`; live Qwen Step 7E deferred).
+
+## Historical Step 7C handoff
+
+Step 7B is merged on `main` (`eab3fad`, PR #50). Step 7C Jenkins CI/CD is implemented and verified on the local `jenkins` container (`http://localhost:8085`, job `idea-validator-delivery`) against the `idea-validator` Minikube cluster on branch `malik-nisarahmad/7c-jenkins-cicd`. Step 7 ownership: **7A Docker — Nisar, reviewed by Mussa; 7B Kubernetes — Nisar, reviewed by Mussa; 7C Jenkins CI/CD — Nisar, reviewed by Mussa; 7D frontend deployment — Mussa, reviewed by Nisar; 7E joint acceptance — both, with reciprocal review.** See [STEP7C.md](STEP7C.md) for pipeline evidence.
 
 ## Historical Step 7B handoff
 
