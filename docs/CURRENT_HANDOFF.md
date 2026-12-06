@@ -33,3 +33,6 @@ No Groq or hosted inference request, Kaggle training action, dataset regeneratio
 Mussa's `stackmussa/6g-frontend-integration` branch starts at verified Step 6F gateway commit `dd3fd51`. It connects the activity timeline, trace, runtime budget, owner approval, claim challenge and evaluation-history reporting to existing M1 endpoints. See [STEP6G.md](STEP6G.md). This isolated branch does not change Step 6D evaluation artifacts or backend/model code. Real model end-to-end acceptance and reciprocal review remain open. Coordinate any later handoff edits with the separate Step 6D session before merge.
 
 Targeted correction: M10 citation schema and competition abstention fixed; stale M11 contract image rebuilt. Base Validate ae513358-b150-4f24-ac5a-cda90529d041 completed. Discover interrupted. See STEP6H.md.
+
+## Final submission handoff
+Main baseline 0232026 includes Steps 7A through 7D. Step 7E evidence and remaining limits are in STEP7E.md. Follow submission/SUBMIT.md and submission/TRACEABILITY.md for the final deliverables and manual signoff.
