@@ -1,5 +1,5 @@
 {
-  "reference": "Step 6B test.jsonl; 60 unique held-out examples; not used in training. Human sign-off is not evidenced in the local review sheet.",
+  "reference": "Step 6B test.jsonl; 60 unique held-out examples; not used in training. Updated manual approval file matches all packaged judgments.",
   "hosted_teacher_comparison": "not available; no hosted teacher predictions were generated for this run",
   "base": {
     "evaluated": 60,

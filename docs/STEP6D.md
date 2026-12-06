@@ -35,7 +35,7 @@ Only the necessary outputs were downloaded from the 16.68 GB Kaggle result tree.
 
 ### Held-out comparison
 
-Both saved prediction files contain one record for each of the same 60 held-out test examples. The local review sheet's comments explicitly say human sign-off was not performed, despite its `approved` flags and assigned names. These metrics describe performance against the packaged references, not verified manual ground truth. The base produced parseable JSON for 59/60; the final fine-tuned model produced parseable JSON for 39/60. Strict validation of the saved raw prediction objects against the repository's `DimensionScore` schema passed for **0/60 for each model**. These notebook outputs use a different, extra-forbid-incompatible shape; therefore JSON parseability is not M10 validity.
+Both saved prediction files contain one record for each of the same 60 held-out test examples. The user supplied an updated manual-approval sheet and reported personally approving all 60. Its 60 unique IDs and all corrected judgments match the packaged `test.jsonl`; see [STEP6C.md](STEP6C.md) for the private file checksum and attribution caveat. The existing metrics therefore stand without recalculation. The base produced parseable JSON for 59/60; the final fine-tuned model produced parseable JSON for 39/60. Strict validation of the saved raw prediction objects against the repository's `DimensionScore` schema passed for **0/60 for each model**. These notebook outputs use a different, extra-forbid-incompatible shape; therefore JSON parseability is not M10 validity.
 
 | Measure | Existing base model | Final fine-tuned model |
 | --- | ---: | ---: |
