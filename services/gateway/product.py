@@ -13,6 +13,7 @@ from services.gateway.workflows import profile_for
 from shared.api import error_response
 from shared.contracts import Contract, IdeaInput, IdeaVersionResponse
 from shared.decision import EvaluatedIdea, ProductRun, Step5Request
+from shared.critic import ChallengeRequest, ChallengeResult
 from shared.workflow import RunAccepted
 
 router = APIRouter()
@@ -25,6 +26,10 @@ class WhatIfRequest(Contract):
 
 class AnswerRequest(Contract):
     text: Annotated[str, Field(min_length=8, max_length=2000)]
+
+
+class ApprovalRequest(Contract):
+    approval_id: UUID
 
 
 async def start_product(request: Request, body: Step5Request) -> Response:
@@ -121,6 +126,43 @@ async def answer(run_id: UUID, body: AnswerRequest, request: Request) -> Respons
 @router.post("/runs/{run_id}/cancel", response_model=ProductRun)
 async def cancel(run_id: UUID, request: Request) -> Response:
     return await owned_run(request, run_id, "/cancel")
+
+
+@router.post("/runs/{run_id}/approve", response_model=ProductRun)
+async def approve(run_id: UUID, body: ApprovalRequest, request: Request) -> Response:
+    return await owned_run(request, run_id, "/approve", body.model_dump(mode="json"))
+
+
+@router.post("/runs/{run_id}/decline", response_model=ProductRun)
+async def decline(run_id: UUID, body: ApprovalRequest, request: Request) -> Response:
+    return await owned_run(request, run_id, "/decline", body.model_dump(mode="json"))
+
+
+@router.post("/runs/{run_id}/challenge", response_model=ChallengeResult)
+async def challenge(run_id: UUID, body: ChallengeRequest, request: Request) -> Response:
+    profile = await profile_for(request)
+    if isinstance(profile, Response):
+        return profile
+    client: httpx.AsyncClient = request.app.state.orchestrator_client
+    try:
+        response = await client.post(
+            f"/runs/{run_id}/challenge", json=body.model_dump(mode="json"),
+            headers={"X-User-ID": str(profile.user_id),
+                     "X-Request-ID": str(request.state.request_id)},
+            timeout=15,
+        )
+        if response.status_code in {404, 409}:
+            return error_response(request, response.status_code,
+                                  "not_found" if response.status_code == 404 else "conflict",
+                                  "Run or challenge unavailable")
+        response.raise_for_status()
+        result = ChallengeResult.model_validate(response.json())
+        if (result.run_id != run_id or result.challenge_id != body.challenge_id
+                or result.idea_id != body.idea_id or result.version != body.version):
+            raise ValueError("Challenge provenance mismatch")
+        return JSONResponse(result.model_dump(mode="json"))
+    except (httpx.HTTPError, ValueError):
+        return error_response(request, 503, "dependency_unavailable", "Critic unavailable")
 
 
 @router.get("/runs/{run_id}/events")
