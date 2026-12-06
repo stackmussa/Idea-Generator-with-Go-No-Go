@@ -149,10 +149,10 @@ def test_rubric_corrections_share_the_full_run_prompt():
         assert rubric["version"] in prompt
     from jobs.training import label_dataset, representative_batch
 
-    full_run_source = inspect.getsource(label_dataset.main)
+    full_run_source = "".join(inspect.getsource(label_dataset.main).split())
     assert "payload=make_payload(row,rubric)" in full_run_source
     assert "parse_teacher_response_with_audit(row," in full_run_source
-    batch_source = inspect.getsource(representative_batch.save_judgment)
+    batch_source = "".join(inspect.getsource(representative_batch.save_judgment).split())
     assert "parse_teacher_response_with_audit(row,raw)" in batch_source
 
 
