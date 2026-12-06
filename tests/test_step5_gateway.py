@@ -124,6 +124,13 @@ def test_gateway_validate_whatif_compare_history_and_cross_user_isolation(
                                 )
                             ).status_code == 404
                             assert (await client.get("/evaluations", headers=stranger)).json() == []
+                            measured = await client.get("/metrics/evaluation", headers=headers)
+                            assert measured.status_code == 200
+                            assert measured.json()["evaluations"] == 2
+                            assert measured.json()["drift_status"] == "insufficient_data"
+                            assert measured.json()["scoring_performance"] is None
+                            assert (await client.get("/metrics/evaluation", headers=stranger)).json()[
+                                "evaluations"] == 0
                             forbidden = request | {"idea_id": idea_id}
                             assert (
                                 await client.post("/validate", json=forbidden, headers=stranger)
