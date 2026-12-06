@@ -30,7 +30,7 @@ The Q8_0 model was imported locally under the separate Ollama tag `scd-step6c-q8
 
 ## Interpretation
 
-This run proves that the packaged dataset can train and export the requested artifacts. It does **not** establish production scoring quality or verified human labels. See [STEP6D.md](STEP6D.md) for the full held-out comparison, M10 validation results, and release gates.
+This run proves that the packaged dataset can train and export the requested artifacts. The 60 held-out judgments were subsequently manually approved, 30 by Mussa and 30 by Nisar, and matched to the packaged test set. Training and validation personal review provenance was not independently audited. Human review of the held-out set does **not** establish production scoring quality. See [STEP6D.md](STEP6D.md) for the full held-out comparison, M10 validation results, and release gates.
 
 ## Preliminary run (historical)
 

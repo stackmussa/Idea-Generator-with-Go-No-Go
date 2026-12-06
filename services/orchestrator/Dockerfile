@@ -18,6 +18,7 @@ COPY services/scorer/ollama.py ./services/scorer/ollama.py
 COPY shared ./shared
 COPY config/model-qwen-base.json ./config/model-qwen-base.json
 COPY config/model-qwen-step6c-trial.json ./config/model-qwen-step6c-trial.json
+COPY config/model-qwen-step6c-final.json ./config/model-qwen-step6c-final.json
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000
