@@ -1,0 +1,12 @@
+{
+  "model": "Qwen/Qwen2.5-3B-Instruct",
+  "tag": "scd-step6c-q8:trial",
+  "digest": "8e744f529e9f46d1100005bd95beffa6ac4be7cd97b6f05288e9894974ec67b5",
+  "size_bytes": 3285476018,
+  "architecture": "qwen2",
+  "quantization": "Q8_0",
+  "parameters": 3085938688,
+  "gguf_sha256": "046ec82c8f7065f6852c3075f4e56bb78b41affa39d6df90fcd964277c9f7191",
+  "fine_tuned": true,
+  "status": "experimental_unverified"
+}

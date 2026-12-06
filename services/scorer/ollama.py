@@ -6,6 +6,7 @@ import os
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -24,6 +25,8 @@ from services.scorer.provider import (
 )
 
 TAG = Q8_TAG
+TRIAL = json.loads((Path(__file__).resolve().parents[2] / "config/model-qwen-step6c-trial.json").read_text())
+TRIAL_TAG = TRIAL["tag"]
 logger = logging.getLogger("uvicorn.error.scorer")
 
 
@@ -49,8 +52,8 @@ class OllamaSettings:
             or origin.path not in {"", "/"}
         ):
             raise ValueError("Ollama must use the local Windows host on port 11434")
-        if self.tag != TAG:
-            raise ValueError("Ollama tag must match the approved artifact manifest")
+        if self.tag not in {TAG, TRIAL_TAG}:
+            raise ValueError("Ollama tag must match a pinned artifact manifest")
         if os.getenv("MODEL_MAX_CONCURRENT_REQUESTS", "1") != "1":
             raise ValueError("Only one model inference may run at a time")
         if not 256 <= self.context <= 2048 or not 64 <= self.output <= 256:
@@ -62,9 +65,16 @@ class OllamaSettings:
 
     @classmethod
     def from_env(cls) -> "OllamaSettings":
+        variant = os.getenv("SCORER_MODEL_VARIANT", "base")
+        if variant not in {"base", "trial"}:
+            raise ValueError("Unknown scorer model variant")
+        selected = TRIAL_TAG if variant == "trial" else TAG
+        configured = os.getenv("OLLAMA_MODEL_TAG") or selected
+        if configured != selected:
+            raise ValueError("Ollama tag does not match selected scorer variant")
         return cls(
             endpoint=os.getenv("OLLAMA_URL", "http://127.0.0.1:11434"),
-            tag=os.getenv("OLLAMA_MODEL_TAG") or TAG,
+            tag=configured,
             context=int(os.getenv("MODEL_CONTEXT_LENGTH", "2048")),
             output=int(os.getenv("MODEL_MAX_NEW_TOKENS", "256")),
             deadline=float(os.getenv("MODEL_TIMEOUT_SECONDS", "220")),
@@ -78,6 +88,8 @@ class OllamaQwen:
         self, settings: OllamaSettings, transport: httpx.BaseTransport | None = None
     ) -> None:
         self.settings = settings
+        self.expected_digest = TRIAL["digest"] if settings.tag == TRIAL_TAG else Q8_DIGEST
+        self.expected_size = TRIAL["size_bytes"] if settings.tag == TRIAL_TAG else Q8_SIZE
         self.client = httpx.Client(
             base_url=settings.endpoint,
             timeout=httpx.Timeout(settings.deadline, connect=3, write=3, pool=3),
@@ -99,7 +111,7 @@ class OllamaQwen:
             "dtype": "int8",
             "quantization": Q8_QUANTIZATION,
             "loaded": False,
-            "fine_tuned": False,
+            "fine_tuned": settings.tag == TRIAL_TAG,
             "context": settings.context,
             "max_new_tokens": settings.output,
             "temperature": settings.temperature,
@@ -131,8 +143,8 @@ class OllamaQwen:
         return isinstance(tags, list) and any(
             isinstance(entry, dict)
             and entry.get("name") == self.settings.tag
-            and entry.get("digest") == Q8_DIGEST
-            and entry.get("size") == Q8_SIZE
+            and entry.get("digest") == self.expected_digest
+            and entry.get("size") == self.expected_size
             for entry in tags
         )
 
@@ -166,8 +178,8 @@ class OllamaQwen:
             raise ModelUnavailable("Exact Q8_0 tag is not installed locally")
         digest = match.get("digest")
         size = match.get("size")
-        if digest != Q8_DIGEST or size != Q8_SIZE:
-            raise ModelUnavailable("Ollama tag does not match the official Q8_0 artifact")
+        if digest != self.expected_digest or size != self.expected_size:
+            raise ModelUnavailable("Ollama tag does not match the pinned Q8_0 artifact")
         # This adapter may run in a tiny container while Ollama owns the weights
         # on Windows. Container cgroup headroom is not Windows model headroom.
         # Native Windows adapters keep a small host margin; all deployments must

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import httpx
 import os
 import re
 import threading
@@ -23,6 +24,7 @@ from services.scorer.provider import (
     NativeQwen,
 )
 from services.scorer.ollama import OllamaQwen, OllamaSettings
+from services.scorer.hosted import HostedScorerFallback
 from shared.api import configure_api, error_response
 from shared.contracts import Contract
 from shared.decision import BaseScoreRequest, Candidate, ModelTask, ModelTaskResult, Objection
@@ -319,12 +321,14 @@ def local_judgment(
     return parse_score(output.model_dump_json(), body, label)
 
 
-def create_base_app(provider: NativeQwen | OllamaQwen | None = None) -> FastAPI:
+def create_base_app(provider: NativeQwen | OllamaQwen | None = None,
+                    hosted: HostedScorerFallback | None = None) -> FastAPI:
     runtime = provider or (
         OllamaQwen(OllamaSettings.from_env())
         if os.getenv("SCORER_MODE") == "ollama"
         else NativeQwen(ModelSettings.from_env())
     )
+    fallback = hosted or HostedScorerFallback()
     def model_label() -> str:
         settings = runtime.settings
         if isinstance(runtime, OllamaQwen):
@@ -411,7 +415,7 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None) -> FastAPI:
                 "Choose the best supported rubric level 0 to 5. Output compact JSON. "
                 "First decide has_support. A directly matching cited product supports a low "
                 "competition score; missing market proof never supports a high one. "
-                "For support set has_support:true and give reason, sources, score, confidence. Use one short claim and "
+                "For support set has_support:true and give reason (at most 240 characters), sources, score, confidence. Use one short claim and "
                 "cite 1 to 3 source IDs in sources. A non-null score MUST have a non-empty "
                 "sources list. Quote can be null; the service extracts an "
                 "exact line from the first cited source. Never invent a quote. "
@@ -501,6 +505,16 @@ def create_base_app(provider: NativeQwen | OllamaQwen | None = None) -> FastAPI:
                 return error_response(
                     request, 503, "dependency_unavailable", "Configured local model is unavailable"
                 )
+        if aliases is not None and fallback.enabled:
+            try:
+                result = await fallback.complete(system, payload)
+                logger.info('Hosted fallback response model=%s latency_ms=%d prompt_tokens=%d completion_tokens=%d',
+                    result.model, result.latency_ms, result.prompt_tokens, result.completion_tokens)
+                judged = local_judgment(result.raw, body,
+                    f'{result.model}:groq-via-m5', aliases)
+                return judged
+            except (ValueError, httpx.HTTPError, RuntimeError) as error:
+                logger.warning('Hosted fallback unavailable or invalid: %s', rejection_reason(error) if isinstance(error, ValueError) else type(error).__name__)
         return error_response(
             request, 502, "dependency_unavailable", "Model output failed validation twice"
         )

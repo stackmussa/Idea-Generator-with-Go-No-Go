@@ -1,0 +1,141 @@
+"""Focused controlled Step 6D routing checks; no hosted or Ollama calls."""
+import json
+import threading
+
+import httpx
+from fastapi.testclient import TestClient
+
+from services.scorer.base import create_base_app
+from services.scorer.ollama import OllamaQwen, OllamaSettings, TRIAL_TAG
+from services.tool_layer.hosted import GroqFallback, delay_seconds
+from shared.hosted_scoring import HostedCompletionRequest, HostedCompletionResponse
+from tests.test_step5_model import request
+
+
+class Local(OllamaQwen):
+    def __init__(self, outputs):
+        super().__init__(OllamaSettings())
+        self.model = object()
+        self.metadata['revision'] = 'ollama:test'
+        self.outputs = list(outputs)
+        self.calls = 0
+
+    def generate(self, system, payload, cancelled: threading.Event | None = None, *, output_schema=None):
+        self.calls += 1
+        assert isinstance(output_schema, dict) and 'has_support' in output_schema['properties']
+        return self.outputs.pop(0)
+
+
+class Hosted:
+    enabled = True
+    def __init__(self, raw):
+        self.raw = raw
+        self.calls = 0
+
+    async def complete(self, system, payload):
+        self.calls += 1
+        assert 'correction' in payload
+        return HostedCompletionResponse(raw=self.raw, model='qwen/qwen3.8-27b',
+            prompt_tokens=100, completion_tokens=40, latency_ms=20)
+
+
+def supported():
+    return json.dumps({'has_support': True, 'reason': 'E1 reports a specific user pain.',
+                       'sources': ['E1'], 'quote': request().evidence[0].quote[:100],
+                       'score': 2, 'confidence': .5})
+
+
+def test_local_success_does_not_call_hosted(monkeypatch):
+    monkeypatch.setenv('MODEL_LOAD', 'false')
+    local, hosted = Local([supported()]), Hosted(supported())
+    with TestClient(create_base_app(local, hosted)) as client:
+        response = client.post('/score', json=request().model_dump(mode='json'))
+    assert response.status_code == 200 and response.json()['score'] == 2
+    assert local.calls == 1 and hosted.calls == 0
+
+
+def test_corrective_local_retry_does_not_call_hosted(monkeypatch):
+    monkeypatch.setenv('MODEL_LOAD', 'false')
+    local, hosted = Local(['invalid', supported()]), Hosted(supported())
+    with TestClient(create_base_app(local, hosted)) as client:
+        response = client.post('/score', json=request().model_dump(mode='json'))
+    assert response.status_code == 200 and local.calls == 2 and hosted.calls == 0
+
+
+def test_two_invalid_local_outputs_use_validated_hosted_result(monkeypatch):
+    monkeypatch.setenv('MODEL_LOAD', 'false')
+    local, hosted = Local(['invalid', '{}']), Hosted(supported())
+    with TestClient(create_base_app(local, hosted)) as client:
+        response = client.post('/score', json=request().model_dump(mode='json'))
+    assert response.status_code == 200 and local.calls == 2 and hosted.calls == 1
+    assert response.json()['model'] == 'qwen/qwen3.8-27b:groq-via-m5'
+
+
+def test_unavailable_or_invalid_hosted_fails_closed(monkeypatch):
+    monkeypatch.setenv('MODEL_LOAD', 'false')
+    for hosted in (Hosted('{}'), None):
+        local = Local(['invalid', '{}'])
+        if hosted is None:
+            monkeypatch.setenv('HOSTED_FALLBACK_ENABLED', 'false')
+        with TestClient(create_base_app(local, hosted)) as client:
+            response = client.post('/score', json=request().model_dump(mode='json'))
+        assert response.status_code == 502 and 'score' not in response.json()
+
+
+def test_trial_is_opt_in_and_base_default(monkeypatch):
+    monkeypatch.delenv('OLLAMA_MODEL_TAG', raising=False)
+    monkeypatch.delenv('SCORER_MODEL_VARIANT', raising=False)
+    assert OllamaSettings.from_env().tag != TRIAL_TAG
+    monkeypatch.setenv('SCORER_MODEL_VARIANT', 'trial')
+    assert OllamaSettings.from_env().tag == TRIAL_TAG
+
+
+def test_m5_paces_after_one_request_and_records_tokens():
+    async def respond(request: httpx.Request):
+        assert request.url.host == 'api.groq.com'
+        body = json.loads(request.content)
+        assert body['response_format'] == {'type': 'json_object'}
+        return httpx.Response(200, json={'choices':[{'message':{'content':supported()}}],
+                                          'usage':{'prompt_tokens':120,'completion_tokens':42}})
+    import asyncio
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            provider = GroqFallback(client, enabled=True, key='fixture', max_calls=1)
+            req = HostedCompletionRequest(system='Score this supported example carefully.', payload={'dimension':'demand_pain'})
+            result = await provider.complete(req)
+            assert (result.prompt_tokens,result.completion_tokens) == (120,42)
+            try:
+                await provider.complete(req)
+                assert False
+            except Exception as error:
+                assert getattr(error,'status_code',None) == 503
+    asyncio.run(run())
+
+
+def test_m5_429_daily_quota_is_not_retried():
+    import asyncio
+    from fastapi import HTTPException
+
+    calls = 0
+
+    async def respond(request: httpx.Request):
+        nonlocal calls
+        calls += 1
+        return httpx.Response(429, text='Tokens per day exhausted',
+                              headers={'Retry-After': '36',
+                                       'x-ratelimit-reset-requests': '2h19m40.8s'})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            provider = GroqFallback(client, enabled=True, key='fixture', max_calls=2)
+            req = HostedCompletionRequest(system='Score this supported example carefully.',
+                                          payload={'dimension': 'demand_pain'})
+            try:
+                await provider.complete(req)
+                assert False
+            except HTTPException as error:
+                assert error.status_code == 503 and error.detail == 'hosted_daily_quota_exhausted'
+            assert calls == 1 and provider.daily_exhausted
+            assert delay_seconds('2h19m40.8s') == 8380.8
+
+    asyncio.run(run())
