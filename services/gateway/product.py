@@ -14,6 +14,8 @@ from shared.api import error_response
 from shared.contracts import Contract, IdeaInput, IdeaVersionResponse
 from shared.decision import EvaluatedIdea, ProductRun, Step5Request
 from shared.critic import ChallengeRequest, ChallengeResult
+from shared.agentops import (EvaluationHistoryReport, MetricReport, TraceReport,
+                             evaluation_history, metrics, report)
 from shared.workflow import RunAccepted
 
 router = APIRouter()
@@ -182,11 +184,42 @@ async def events(
     )
 
 
+@router.get("/runs/{run_id}/trace", response_model=TraceReport)
+async def trace(run_id: UUID, request: Request) -> Response:
+    response = await owned_run(request, run_id)
+    if response.status_code != 200:
+        return response
+    return JSONResponse(report(ProductRun.model_validate_json(response.body)).model_dump(mode="json"))
+
+
+@router.get("/runs/{run_id}/metrics", response_model=MetricReport)
+async def run_metrics(run_id: UUID, request: Request) -> Response:
+    response = await owned_run(request, run_id)
+    if response.status_code != 200:
+        return response
+    return JSONResponse(metrics(ProductRun.model_validate_json(response.body)).model_dump(mode="json"))
+
+
 @router.get("/evaluations", response_model=list[EvaluatedIdea])
 async def history(request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 20) -> Response:
     return await forward(
         request, "GET", "/evaluations", EvaluatedIdea, many=True, params={"limit": limit}
     )
+
+
+@router.get("/metrics/evaluation", response_model=EvaluationHistoryReport)
+async def evaluation_metrics(request: Request) -> Response:
+    profile = await profile_for(request)
+    if isinstance(profile, Response):
+        return profile
+    client: httpx.AsyncClient = request.app.state.profile_client
+    try:
+        result = await client.get("/evaluations", params={"limit": 100},
+                                  headers={"Authorization": request.headers.get("Authorization", "")})
+        result.raise_for_status()
+        return JSONResponse(evaluation_history(result.json()).model_dump(mode="json"))
+    except (httpx.HTTPError, ValueError):
+        return error_response(request, 503, "dependency_unavailable", "Evaluation history unavailable")
 
 
 @router.get("/ideas/{idea_id}/evaluations", response_model=list[EvaluatedIdea])
