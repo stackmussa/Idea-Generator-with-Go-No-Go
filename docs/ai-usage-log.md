@@ -591,3 +591,5 @@ the Mussa GitHub account on a Nisar-owned branch; the publishing account is not
 presented as code authorship. The integration commit uses the same truthful
 AI-assisted attribution. No training, dataset regeneration, hosted inference,
 or Groq request occurred in this pass.
+
+Codex assisted with the targeted M10 correction and M11 image diagnosis. No human code authorship or review is implied.

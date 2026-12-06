@@ -17,3 +17,5 @@
 | CI and reciprocal reviews | All eleven existing heads have four passing PR-attached checks; no submitted human reviews | Open until integration passes and humans approve |
 
 The detailed observations and limits are in [STEP6H.md](STEP6H.md). No open item is converted to a pass by an abstention, a synthetic fixture, or a zero configured local cost rate.
+
+Targeted update: base Validate completed with saved insufficient-evidence verdict and valid citations. Discover was interrupted; live What-if and challenge remain open.
