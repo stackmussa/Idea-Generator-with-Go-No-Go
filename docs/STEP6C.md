@@ -6,7 +6,9 @@ The final notebook is [scd-step6c-final-qlora](https://www.kaggle.com/code/mussa
 
 Kaggle reported a successful run in **3,867.8 seconds** on **two T4 GPUs**. The output tree was 16.68 GB. Only the adapter, Q8_0 GGUF, manifest, train result, predictions, comparison JSON, and complete run log were retrieved. The full output was not downloaded.
 
-The private Kaggle package contains 192 train, 48 validation, and 60 held-out examples. The held-out records were not used for training; the 12 Section 10 verdict ideas were excluded. Publicly safe record counts and file checksums are in [step6c-final-dataset-manifest.json](../config/step6c-final-dataset-manifest.json). The private dataset identifier, examples and reviewed labels are not in Git.
+The private Kaggle package contains 192 train, 48 validation, and 60 held-out examples. The held-out records were not used for training; the 12 Section 10 verdict ideas were excluded. Publicly safe record counts and file checksums are in [step6c-final-dataset-manifest.json](../config/step6c-final-dataset-manifest.json). The private dataset identifier, examples and labels are not in Git. The package marks train/validation rows `human_verified` and the held-out review sheet marks 60 rows `approved`, but the local comments explicitly say human sign-off was not performed. Those flags are not independent proof of manual checking; Step 6's 60-hand-check requirement remains open.
+
+The Step 6H read-only package audit found 300 unique examples, exactly 50 per scoring dimension, disjoint 32/8/10 idea splits, no Section 10 training overlap, and 300/300 internally valid evidence IDs and quote references. The score distribution contains levels 0–4 and abstentions but **no level 5**. Section 6's all-score-level coverage is therefore also open. No dataset was regenerated for this audit.
 
 ## Training configuration and observed losses
 
@@ -28,7 +30,7 @@ The Q8_0 model was imported locally under the separate Ollama tag `scd-step6c-q8
 
 ## Interpretation
 
-This run proves that the finalized dataset can train and export the requested artifacts. It does **not** establish production scoring quality. See [STEP6D.md](STEP6D.md) for the full held-out comparison, M10 validation results, and release gates.
+This run proves that the packaged dataset can train and export the requested artifacts. It does **not** establish production scoring quality or verified human labels. See [STEP6D.md](STEP6D.md) for the full held-out comparison, M10 validation results, and release gates.
 
 ## Preliminary run (historical)
 

@@ -35,7 +35,7 @@ Only the necessary outputs were downloaded from the 16.68 GB Kaggle result tree.
 
 ### Held-out comparison
 
-Both saved prediction files contain one record for each of the same 60 human-reviewed test examples. The base produced parseable JSON for 59/60; the final fine-tuned model produced parseable JSON for 39/60. Strict validation of the saved raw prediction objects against the repository's `DimensionScore` schema passed for **0/60 for each model**. These notebook outputs use a different, extra-forbid-incompatible shape; therefore JSON parseability is not M10 validity.
+Both saved prediction files contain one record for each of the same 60 held-out test examples. The local review sheet's comments explicitly say human sign-off was not performed, despite its `approved` flags and assigned names. These metrics describe performance against the packaged references, not verified manual ground truth. The base produced parseable JSON for 59/60; the final fine-tuned model produced parseable JSON for 39/60. Strict validation of the saved raw prediction objects against the repository's `DimensionScore` schema passed for **0/60 for each model**. These notebook outputs use a different, extra-forbid-incompatible shape; therefore JSON parseability is not M10 validity.
 
 | Measure | Existing base model | Final fine-tuned model |
 | --- | ---: | ---: |
@@ -49,7 +49,7 @@ Both saved prediction files contain one record for each of the same 60 human-rev
 | Mean local generation latency | 13.04 s | 21.87 s |
 | Per-score cost | not measured | not measured |
 
-The 60 references contain 34 numerical judgments and 26 intentional abstentions. The base emitted 19 numerical predictions, 40 null-score outputs, and one malformed output. The fine-tuned model emitted zero numerical predictions, 39 null-score outputs and 21 malformed outputs. The notebook's broad citation-validity rate counts empty citation arrays on abstentions as valid; the scored-only ID and exact-quote measures above separate real citation checks. No comparable hosted-teacher predictions were generated. The older 12-example preliminary MAEs (base 1.5/6 pairs, trial 0.6/5 pairs) used AI-proposed unconfirmed references and the 77/17 dataset, so they are not comparable with this human-reviewed 60-example evaluation.
+The 60 packaged references contain 34 numerical judgments and 26 intentional abstentions. The base emitted 19 numerical predictions, 40 null-score outputs, and one malformed output. The fine-tuned model emitted zero numerical predictions, 39 null-score outputs and 21 malformed outputs. The notebook's broad citation-validity rate counts empty citation arrays on abstentions as valid; the scored-only ID and exact-quote measures above separate real citation checks. No comparable hosted-teacher predictions were generated. The older 12-example preliminary MAEs (base 1.5/6 pairs, trial 0.6/5 pairs) used AI-proposed unconfirmed references and the 77/17 dataset, so they are not comparable with this final 60-example evaluation.
 
 ### Local integration and decision
 

@@ -1,5 +1,5 @@
 {
-  "reference": "Human-reviewed Step 6B test.jsonl; 60 unique held-out examples; not used in training",
+  "reference": "Step 6B test.jsonl; 60 unique held-out examples; not used in training. Human sign-off is not evidenced in the local review sheet.",
   "hosted_teacher_comparison": "not available; no hosted teacher predictions were generated for this run",
   "base": {
     "evaluated": 60,
@@ -40,7 +40,7 @@
   "citation_metric_caveat": "The notebook's broad valid_citation_rate counts empty evidence arrays on abstentions as valid. Scored-response evidence-ID and quote checks are reported separately above.",
   "preliminary_comparison": {
     "held_out_examples": 12,
-    "reference_labels": "AI-proposed and unconfirmed; not comparable to this 60-example human-reviewed set",
+    "reference_labels": "AI-proposed and unconfirmed; not comparable to the final 60-example held-out set",
     "base_parseable_json": "11/12",
     "base_numeric_pairs": 6,
     "base_mae": 1.5,
