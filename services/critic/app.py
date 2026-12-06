@@ -56,8 +56,9 @@ def check_claims(body: CheckRequest) -> CheckResponse:
     sources = {item.evidence_id: item for item in body.evidence if not item.synthetic}
     results = []
     for claim in body.claims:
-        cited = [sources.get(identifier) for identifier in claim.evidence_ids]
-        if any(item is None for item in cited):
+        cited = [sources[identifier] for identifier in claim.evidence_ids
+                 if identifier in sources]
+        if len(cited) != len(claim.evidence_ids):
             results.append(ClaimResult(text=claim.text, supported=False, evidence_ids=[],
                                        status="reject", reason="Claim cites unavailable or synthetic evidence."))
             continue

@@ -17,6 +17,7 @@ from shared.decision import (
     EvaluatedIdea,
     EvidenceSnapshot,
     ModelContext,
+    Objection,
     PersistEvaluation,
     ProductRun,
     RunEvent,
@@ -156,7 +157,7 @@ class ProductDependencies:
         response.raise_for_status()
         return Decision.model_validate(response.json())
 
-    async def critic_check(self, objections: list, snapshot: EvidenceSnapshot) -> CheckResponse:
+    async def critic_check(self, objections: list[Objection], snapshot: EvidenceSnapshot) -> CheckResponse:
         if not objections:
             return CheckResponse(results=[])
         request = CheckRequest(
@@ -179,7 +180,7 @@ class ProductDependencies:
                 raise ValueError("Critic response provenance mismatch")
         return checked
 
-    async def check_objections(self, objections: list, snapshot: EvidenceSnapshot) -> list:
+    async def check_objections(self, objections: list[Objection], snapshot: EvidenceSnapshot) -> list[Objection]:
         checked = await self.critic_check(objections, snapshot)
         return [item for item, result in zip(objections, checked.results)
                 if result.status == "defend" and result.evidence_ids == [item.evidence_id]]
