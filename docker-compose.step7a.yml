@@ -1,0 +1,16 @@
+# Optional production-style web container over the existing Step 5 stack.
+services:
+  web-ui:
+    profiles: [step7a]
+    build:
+      context: .
+      dockerfile: services/web_ui/Dockerfile
+    image: idea-validator-web-ui:${IMAGE_TAG:-foundation}
+    environment:
+      GATEWAY_URL: http://gateway:8000
+    depends_on:
+      gateway: {condition: service_healthy}
+    ports: ["127.0.0.1:${WEB_UI_PORT:-8080}:8080"]
+    mem_limit: 128m
+    read_only: true
+    security_opt: [no-new-privileges:true]
