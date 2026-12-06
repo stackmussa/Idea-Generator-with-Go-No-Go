@@ -13,6 +13,7 @@ M1 exposes owned `GET /runs/{id}/trace`, `GET /runs/{id}/metrics`, and `GET /met
 - Controlled Step 6D/6E/6F, M1, M3, M10 and M2 tests: **65 passed**. They cover local retries, hosted fallback metadata through a stub, missing usage, owner approval and decline, bounded reservation/reconciliation, failed-call reservation retention, revision conflict, authenticated evaluation history, and unchanged M11 decisions. No hosted inference request was made.
 - Step 6B clean-checkout synthetic fixture tests: **16 passed**.
 - Isolated Step 6C checkout foundation command: **242 passed, 9 skipped**; Ruff and MyPy passed after training-source CI corrections. These results precede the final dependent stack replay and GitHub Actions run.
+- Final clean Step 6F stack foundation command: **268 passed, 9 skipped**; Ruff and MyPy passed across all required source paths. This is local verification pending GitHub Actions.
 
 ## Limits and Step 6G contract
 
