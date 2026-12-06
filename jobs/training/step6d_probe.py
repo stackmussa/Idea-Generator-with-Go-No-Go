@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path
 
 
-def main():
+def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument('--model', required=True)
     p.add_argument('--out', type=Path, required=True)
