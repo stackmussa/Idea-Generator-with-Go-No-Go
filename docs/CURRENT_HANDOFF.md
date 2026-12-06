@@ -1,4 +1,8 @@
-# Step 6H handoff — 2026-12-06
+# Step 7A containerization handoff — 2026-12-06
+
+Step 6 PRs are merged; accepted `main` was `7382d12` when the isolated `malik-nisarahmad/7a-containerization` branch was created. Step 7 ownership: **7A Docker — Nisar, reviewed by Mussa; 7B Kubernetes — Nisar, reviewed by Mussa; 7C Jenkins CI/CD — Nisar, reviewed by Mussa; 7D frontend deployment — Mussa, reviewed by Nisar; 7E joint acceptance — both, with reciprocal review.** Each accepted Step 7 PR merges into main before the next dependent substep. See [STEP7A.md](STEP7A.md) for the new UI image, local startup and verification. Step 6 acceptance limitations remain documented below; no Kubernetes or Jenkins work started.
+
+## Historical Step 6H handoff
 
 The integrated branch is `stackmussa/6h-integration`, based on Step 6G PR #45 and including the final Step 6D PR #46 changes. See [STEP6H.md](STEP6H.md) for observed live results and [STEP6_ACCEPTANCE.md](STEP6_ACCEPTANCE.md) for remaining gates. The default scorer is the original Qwen2.5 3B Q8_0; the final fine-tuned tag is experimental only. PR #46's latest `c7fd80a` passed all four GitHub checks. The integrated M3 image now includes the final manifest needed at startup.
 

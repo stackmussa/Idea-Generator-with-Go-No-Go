@@ -592,4 +592,12 @@ presented as code authorship. The integration commit uses the same truthful
 AI-assisted attribution. No training, dataset regeneration, hosted inference,
 or Groq request occurred in this pass.
 
+## Step 7A containerization — 2026-12-06
+
+Codex assisted Nisar's deployment branch with the frontend Docker image,
+same-origin API proxy, Compose overlay and container verification. Nisar is
+the responsible branch owner and Mussa is the requested human reviewer. The
+AI-assisted commit does not claim that either teammate personally wrote or
+approved the code. No model inference, hosted request or retraining was made.
+
 Codex assisted with the targeted M10 correction and M11 image diagnosis. No human code authorship or review is implied.
