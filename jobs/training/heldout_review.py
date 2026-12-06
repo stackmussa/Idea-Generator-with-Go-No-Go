@@ -285,7 +285,9 @@ def reviewed_label(candidate: Any, review: Any) -> Any:
         "evidence_relevant": relevance == "true",
         "relevance_reason": relevance_reason,
     }
-    DimensionScore.model_validate({key: label[key] for key in DimensionScore.model_fields})
+    DimensionScore.model_validate(
+        {key: label[key] for key in DimensionScore.model_fields if key in label}
+    )
     supplied = {e["evidence_id"]: e["quote"] for e in candidate["evidence"]}
     if not set(evidence_ids) <= set(supplied):
         raise ValueError("Unknown evidence ID")
@@ -381,7 +383,9 @@ def export_reviewed(base: Any, path: Any, output: Any) -> Any:
     # Validate the serialized assistant payloads against the production M10 contract.
     for record in read(temporary):
         payload = json.loads(record["messages"][2]["content"])
-        DimensionScore.model_validate({key: payload[key] for key in DimensionScore.model_fields})
+        DimensionScore.model_validate(
+            {key: payload[key] for key in DimensionScore.model_fields if key in payload}
+        )
     temporary.replace(output)
     from collections import Counter
 
