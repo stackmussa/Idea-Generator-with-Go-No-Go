@@ -43,6 +43,48 @@ const objection = z
     quote: z.string(),
   })
   .strict();
+const optionalMeasurement = finite.nonnegative().nullable();
+export const budgetSchema = z.object({
+  token_limit: z.number().int().nonnegative(), tool_call_limit: z.number().int().nonnegative(),
+  step_limit: z.number().int().nonnegative(), cost_limit_usd: finite.nonnegative(),
+  measured_input_tokens: optionalMeasurement, measured_output_tokens: optionalMeasurement,
+  measured_cost_usd: optionalMeasurement, reserved_tokens: z.number().int().nonnegative(),
+  reserved_cost_usd: finite.nonnegative(), tool_calls: z.number().int().nonnegative(),
+  steps: z.number().int().nonnegative(), remaining_tool_calls: z.number().int().nonnegative().nullable(),
+  remaining_steps: z.number().int().nonnegative().nullable(), remaining_tokens: z.number().int().nonnegative().nullable(),
+  remaining_cost_usd: optionalMeasurement,
+  accounting_status: z.enum(["measured", "partial", "unavailable"]),
+});
+export const traceEntrySchema = z.object({
+  sequence: z.number().int().positive(), agent: z.string(),
+  kind: z.enum(["start", "complete", "failure", "tool_call", "model_call", "retry", "fallback"]),
+  status: z.enum(["running", "completed", "failed"]), at: z.string(),
+  latency_ms: optionalMeasurement, model: z.string().nullable(), provider: z.string().nullable(),
+  input_tokens: optionalMeasurement, output_tokens: optionalMeasurement, cost_usd: optionalMeasurement,
+  error: z.string().nullable(), attempt_id: z.uuid().nullable(), valid_output: z.boolean().nullable(),
+});
+export const traceSchema = z.object({
+  run_id: z.uuid(), status: z.string(), current_agent: z.string().nullable(),
+  progress: finite.min(0).max(1), entries: z.array(traceEntrySchema),
+  budget: budgetSchema, reconstruction: z.literal("stored_events_only"),
+});
+export const runMetricsSchema = z.object({
+  run_id: z.uuid(), model_output_validity: optionalMeasurement, citation_validity: optionalMeasurement,
+  abstention_rate: optionalMeasurement, scoring_performance: optionalMeasurement,
+  latency_ms: optionalMeasurement, measured_cost_usd: optionalMeasurement,
+  retries: z.number().int().nonnegative(), fallbacks: z.number().int().nonnegative(),
+  drift: z.literal("insufficient_data"),
+});
+export const evaluationMetricsSchema = z.object({
+  evaluations: z.number().int().nonnegative(), scored_dimensions: z.number().int().nonnegative(),
+  abstention_rate: optionalMeasurement, citation_id_validity: optionalMeasurement,
+  scoring_performance: z.null(), drift_status: z.enum(["insufficient_data", "stable", "changed"]),
+  recent_abstention_rate: optionalMeasurement, prior_abstention_rate: optionalMeasurement,
+});
+export const runEventsSchema = z.object({
+  run_id: z.uuid(), events: z.array(z.object({ sequence: z.number().int().positive(),
+    stage: z.string(), message: z.string(), at: z.string() })), terminal: z.boolean(),
+});
 export const decisionSchema = z
   .object({
     verdict,
@@ -90,6 +132,11 @@ export const decisionSchema = z
     versions: z.record(z.string(), z.string()),
   })
   .strict();
+export const challengeResultSchema = z.object({
+  challenge_id: z.uuid(), run_id: z.uuid(), idea_id: z.uuid(), version: z.number().int().positive(),
+  status: z.enum(["defend", "reject", "insufficient_support"]), evidence_ids: z.array(z.string()),
+  original_decision: decisionSchema, reviewed_decision: decisionSchema.nullable(),
+});
 export const evaluationSchema = z
   .object({
     idea_id: z.uuid(),
@@ -119,6 +166,7 @@ export const runSchema = z
       "scoring",
       "persisting",
       "awaiting_clarification",
+      "awaiting_approval",
       "completed",
       "failed",
       "cancelled",
@@ -140,6 +188,15 @@ export const runSchema = z
     error: z.string().nullable(),
     created_at: z.string(),
     updated_at: z.string(),
+    revision: z.number().int().nonnegative().optional(),
+    budget_approval: z.object({ approval_id: z.uuid(), user_id: z.uuid(),
+      estimated_tokens: z.number().int().nonnegative(), estimated_tool_calls: z.number().int().nonnegative(),
+      estimated_steps: z.number().int().nonnegative(), estimated_cost_usd: finite.nonnegative(),
+      approved: z.boolean(), declined: z.boolean(), expires_at: z.string() }).nullable().optional(),
+    challenges: z.array(z.object({ challenge_id: z.uuid(), idea_id: z.uuid(), version: z.number().int().positive(),
+      question: z.string(), objection, status: z.enum(["defend", "reject", "insufficient_support"]),
+      evidence_ids: z.array(z.string()), reviewed_decision: decisionSchema.nullable(), at: z.string() })).optional(),
+    trace: z.array(traceEntrySchema).optional(), usage: budgetSchema.optional(),
   })
   .strict()
   .refine((run) =>
@@ -197,3 +254,4 @@ export const compareSchema = z
   .strict();
 export type Evaluation = z.infer<typeof evaluationSchema>;
 export type ProductRun = z.infer<typeof runSchema>;
+export type TraceReport = z.infer<typeof traceSchema>;

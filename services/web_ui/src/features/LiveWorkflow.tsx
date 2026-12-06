@@ -317,6 +317,7 @@ export function EvaluationCard({ result }: { result: Evaluation }) {
         <span>Confidence {(decision.confidence * 100).toFixed(0)}%</span>
       </div>
       <p>{decision.reason}</p>
+      <AppLink className="text-link" to={`/app/challenges?run=${result.run_id}`}>Challenge a cited claim</AppLink>
       <p className="saved-text">{result.text}</p>
       <h3>Hard gates</h3>
       <dl className="detail-list">
@@ -582,6 +583,9 @@ export function RunPage() {
           )}
           <AppLink to="/app/history" className="text-link">
             Open history
+          </AppLink>
+          <AppLink to={`/app/activity?run=${run.run_id}`} className="text-link">
+            Inspect agent activity and budget
           </AppLink>
         </>
       )}
