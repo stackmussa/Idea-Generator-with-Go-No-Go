@@ -1,5 +1,11 @@
 # Step 4 interface, API inventory and Nisar handoff
 
+**Step 6G update (2026-12-06):** The historical Step 4 table below remains as
+an original interface snapshot. Current activity, approval, challenge and
+evaluation-history integrations are documented in [STEP6G.md](STEP6G.md).
+They use the authenticated M1 endpoints; live model acceptance and human
+review remain pending.
+
 Step 5 model migration: authenticated M1 `GET /workflows/ready` relays the
 M3-verified `scorer-model.v1` response. The browser validates the provider,
 precision and revision shape and displays the model name from the response.

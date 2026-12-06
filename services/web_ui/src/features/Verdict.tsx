@@ -1,7 +1,9 @@
-import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { z } from "zod";
 import { useWorkspace } from "../app/Workspace";
 import { EvaluationHistory, StoredVerdictPage } from "./LiveWorkflow";
+import { challengeResultSchema, evaluationSchema, dimensions, type Evaluation } from "../services/product-contracts";
 import {
   demoDimensions,
   demoEvidence,
@@ -11,6 +13,7 @@ import {
   AppLink,
   Button,
   Dialog,
+  ErrorState,
   Icon,
   NotIntegrated,
   PageHeading,
@@ -459,77 +462,108 @@ function WhatIfPreview() {
   );
 }
 export function ChallengePage() {
-  const { demo, setDemo } = useWorkspace();
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("");
-  const [response, setResponse] = useState(false);
+  const { demo, call } = useWorkspace();
+  const [params] = useSearchParams();
+  const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
+  const [selection, setSelection] = useState(params.get("run") ?? "");
+  const [dimension, setDimension] = useState<(typeof dimensions)[number]>("demand_pain");
+  const [evidenceId, setEvidenceId] = useState("");
+  const [claim, setClaim] = useState("");
+  const [question, setQuestion] = useState("");
+  const [challengeId, setChallengeId] = useState(() => crypto.randomUUID());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [result, setResult] = useState<z.infer<typeof challengeResultSchema> | null>(null);
+  useEffect(() => {
+    if (demo) return;
+    let active = true;
+    void call("/evaluations?limit=100", z.array(evaluationSchema)).then(values => {
+      if (active) { setEvaluations(values); setError(null); }
+    }).catch(failure => { if (active) setError(failure); });
+    return () => { active = false; };
+  }, [call, demo]);
+  const selected = evaluations.find(value => `${value.run_id}:${value.idea_id}:${value.version}` === selection)
+    ?? (params.get("run") ? evaluations.find(value => value.run_id === params.get("run")) : undefined);
+  const allowed = selected?.snapshot.evidence.items.filter(item =>
+    selected.decision.scores.find(score => score.dimension === dimension)?.evidence_ids.includes(item.evidence_id)) ?? [];
+  const evidence = allowed.find(item => item.evidence_id === evidenceId) ?? allowed[0];
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!selected || !evidence || busy || result) return;
+    setBusy(true); setError(null);
+    try {
+      const response = await call(`/runs/${selected.run_id}/challenge`, challengeResultSchema, {
+        method: "POST",
+        data: { challenge_id: challengeId, idea_id: selected.idea_id, version: selected.version,
+          question: question.trim(), objection: { dimension, claim: claim.trim(),
+            evidence_id: evidence.evidence_id, quote: evidence.quote } },
+      });
+      if (response.challenge_id !== challengeId || response.run_id !== selected.run_id ||
+          response.idea_id !== selected.idea_id || response.version !== selected.version)
+        throw new Error("Challenge provenance changed in the response.");
+      setResult(response);
+    } catch (failure) { setError(failure); }
+    finally { setBusy(false); }
+  }
   return (
     <>
       <PageHeading
         eyebrow="Good claims welcome questions"
         title="Challenge a claim"
-        description="Inspect the source. State the objection. Ask for the claim to be rechecked."
+        description="Select saved evidence, state an objection, and inspect the Critic result."
       >
-        <Status state={demo ? "demo" : "not_integrated"} />
+        <Status state={demo ? "demo" : "connected"} />
       </PageHeading>
-      {!demo && (
-        <NotIntegrated
-          dependency="M12 claim critic and evidence re-checking"
-          step={6}
-          onPreview={() => setDemo(true)}
-        />
-      )}
+      {demo && <Panel><Status state="demo" /><p>Claim challenges require a saved live evaluation.</p></Panel>}
+      {!demo && <>
+      {error != null && <ErrorState error={error} />}
       <Panel>
-        <p className="eyebrow">{demo ? "Synthetic claim" : "Claim context"}</p>
-        <h2>
-          {demo
-            ? "“Students need a shared planning tool.”"
-            : "Select a claim from a future verdict."}
-        </h2>
-        <p>
-          {demo
-            ? "Illustrative claim linked only to DEMO_REFERENCE_01. It is not real research."
-            : "A connected verdict will supply its claim, supporting evidence and current reasoning."}
-        </p>
-        <Button
-          disabled={!demo}
-          variant="secondary"
-          onClick={() => {
-            setOpen(true);
-            setResponse(false);
-          }}
-        >
-          Inspect challenge panel
-        </Button>
+        <h2>Saved evaluation</h2>
+        <label>Choose evaluation
+          <select value={selection || (selected ? `${selected.run_id}:${selected.idea_id}:${selected.version}` : "")}
+            onChange={event => { setSelection(event.target.value); setResult(null); setChallengeId(crypto.randomUUID()); setEvidenceId(""); }}>
+            <option value="">Select an evaluation</option>
+            {evaluations.map(value => <option key={`${value.run_id}:${value.idea_id}:${value.version}`}
+              value={`${value.run_id}:${value.idea_id}:${value.version}`}>{value.title} · version {value.version}</option>)}
+          </select>
+        </label>
+        {!evaluations.length && <p>No saved evaluations are available to challenge.</p>}
+        {selected && <><p>Original saved verdict: <strong>{selected.decision.verdict}</strong>. This record is unchanged by a challenge.</p>
+          <form className="form-stack" onSubmit={event => void submit(event)}>
+            <label>Score dimension
+              <select value={dimension} onChange={event => { setDimension(event.target.value as (typeof dimensions)[number]); setEvidenceId(""); setResult(null); setChallengeId(crypto.randomUUID()); }}>
+                {dimensions.map(value => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}
+              </select>
+            </label>
+            <label>Canonical evidence
+              <select value={evidence?.evidence_id ?? ""} onChange={event => { setEvidenceId(event.target.value); setResult(null); setChallengeId(crypto.randomUUID()); }}>
+                {!allowed.length && <option value="">No cited evidence for this dimension</option>}
+                {allowed.map(item => <option key={item.evidence_id} value={item.evidence_id}>{item.evidence_id} · {item.source}</option>)}
+              </select>
+            </label>
+            {evidence && <blockquote>{evidence.quote} <a href={evidence.url} target="_blank" rel="noopener noreferrer">Source</a></blockquote>}
+            <label>Claim being challenged
+              <textarea required minLength={12} maxLength={1000} value={claim} onChange={event => setClaim(event.target.value)} />
+            </label>
+            <label>Your question
+              <textarea required minLength={8} maxLength={1000} value={question} onChange={event => setQuestion(event.target.value)} />
+            </label>
+            <Button type="submit" disabled={busy || !evidence || !!result}>{busy ? "Checking…" : "Submit challenge"}</Button>
+          </form>
+          <p className="metadata">The Critic checks exact selected evidence; semantic paraphrase verification is unavailable.</p>
+        </>}
       </Panel>
-      {open && (
-        <Dialog title="Question the evidence" onClose={() => setOpen(false)}>
-          <Status state="demo" />
-          <label>
-            Your objection
-            <textarea
-              autoFocus
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={4}
-              placeholder="What does this claim overlook?"
-            />
-          </label>
-          <Button disabled={!reason.trim()} onClick={() => setResponse(true)}>
-            Display sample critic response
-          </Button>
-          {response && (
-            <div className="callout" role="status">
-              <strong>Synthetic critic response</strong>
-              <p>
-                The sample reference is insufficient to support this general
-                claim. A real critic would recheck or remove it; no claim has
-                been changed here.
-              </p>
-            </div>
-          )}
-        </Dialog>
-      )}
+      {result && <Panel><div role="status"><h2>Critic result: {result.status.replaceAll("_", " ")}</h2>
+        <p>Evidence IDs: {result.evidence_ids.length ? result.evidence_ids.join(", ") : "None"}</p>
+        <dl className="detail-list">
+          <div><dt>Original saved verdict</dt><dd>{result.original_decision.verdict} · {result.original_decision.reason}</dd></div>
+          <div><dt>Derived reviewed decision</dt><dd>{result.reviewed_decision
+            ? `${result.reviewed_decision.verdict} · ${result.reviewed_decision.reason}`
+            : "Unavailable; no recomputed verdict was returned"}</dd></div>
+        </dl>
+        <p>This challenge result does not create or approve a new idea version.</p>
+      </div></Panel>}
+      </>}
     </>
   );
 }

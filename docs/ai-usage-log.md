@@ -567,3 +567,12 @@ See the [dataset notes](../jobs/training/README.md), [preliminary results](STEP6
 ## Step 6F AgenticOps draft — 2026-12-06
 
 Codex added durable M13 run trace contracts, workflow call entries, gateway telemetry reads and an explicit missing-data metrics response. Nisar owns the backend for review, and Mussa owns the gateway for review. The new code has not been personally reviewed by either teammate. One focused new contract test passed. Strict measured token and cost enforcement remains unresolved because complete per-attempt usage does not reach M3. No hosted inference, Groq request or training was made.
+
+## Step 6G frontend integration — 2026-12-06
+
+Codex assisted with Mussa's Step 6G TypeScript contracts, live activity and
+budget UI, claim challenge flow, controlled component tests and documentation
+in the isolated `stackmussa/6g-frontend-integration` worktree. Mussa is the
+responsible branch/PR owner. This log attributes the implementation assistance
+and does not claim Mussa personally typed the code, Nisar reviewed it, or a
+live model evaluation succeeded. No hosted inference or Groq request was made.
