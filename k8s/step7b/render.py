@@ -41,10 +41,14 @@ TARGETS = {
 }
 MEMORY = {
     "web-ui": (32, 128), "gateway": (64, 128), "profile": (128, 256),
-    "knowledge-live": (192, 384), "niche-analyst": (96, 256),
+    "knowledge-live": (192, 512), "niche-analyst": (96, 256),
     "orchestrator": (96, 256), "ideation": (64, 128),
     "validation-agents": (64, 128), "verdict-engine": (64, 128),
     "scorer": (64, 128), "critic": (64, 128), "tool-live": (96, 192),
+}
+CPU_LIMIT = {
+    "knowledge-live": "1500m",
+    "niche-analyst": "1000m",
 }
 DB = {
     "POSTGRES_HOST": "postgres", "POSTGRES_PORT": "5432",
@@ -165,16 +169,16 @@ def resources(name):
     request, limit = MEMORY[name]
     return {
         "requests": {"cpu": "25m", "memory": f"{request}Mi"},
-        "limits": {"cpu": "500m", "memory": f"{limit}Mi"},
+        "limits": {"cpu": CPU_LIMIT.get(name, "500m"), "memory": f"{limit}Mi"},
     }
 
 
-def probe(path, port, *, failure_threshold=12):
+def probe(path, port, *, failure_threshold=12, timeout=3):
     return {
         "httpGet": {"path": path, "port": port},
         "initialDelaySeconds": 5,
         "periodSeconds": 10,
-        "timeoutSeconds": 3,
+        "timeoutSeconds": timeout,
         "failureThreshold": failure_threshold,
     }
 
@@ -216,6 +220,7 @@ for name, suffix in IMAGE.items():
     security = dict(HARDENED_CONTAINER)
     if name == "web-ui":
         security["readOnlyRootFilesystem"] = True
+    probe_timeout = 8 if name in {"knowledge-live", "niche-analyst"} else 3
     container = {
         "name": name,
         "image": f"idea-validator-{suffix}:foundation",
@@ -224,8 +229,8 @@ for name, suffix in IMAGE.items():
         "env": env(name),
         "resources": resources(name),
         "securityContext": security,
-        "livenessProbe": probe("/health", port, failure_threshold=6),
-        "readinessProbe": probe("/ready", port, failure_threshold=18),
+        "livenessProbe": probe("/health", port, failure_threshold=6, timeout=probe_timeout),
+        "readinessProbe": probe("/ready", port, failure_threshold=18, timeout=probe_timeout),
     }
     pod = {"containers": [container], "securityContext": dict(NONROOT_POD)}
     if name == "scorer":

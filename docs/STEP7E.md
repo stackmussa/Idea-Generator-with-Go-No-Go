@@ -1,0 +1,7 @@
+# Step 7E acceptance
+
+Baseline `0232026` includes PRs #51 and #52. The [sanitized checkpoint](submission/step7e-evidence.json) records 1,546 cards (1,250 StackExchange, 156 GitHub, 140 Hacker News), 1,185 classified cards and five results from populated search. The prior session reported Qdrant index publication. The checkpoint proves populated search returned evidence but does not independently inventory the vector index. Account credentials and full evidence text were excluded.
+
+Validate `8a8cab39-ce9d-43eb-ba9b-cf8eadd1b80f` and Discover `b15a404a-9c14-4984-b77b-3efb0b649fca` both ended with `model_or_dependency_unavailable`. Validate recorded two trace entries and zero model attempts. Discover recorded four trace entries and no evaluation. History returned zero evaluations and drift reported insufficient data. Live cluster What-if and Challenge a Claim remain unverified. The earlier Compose-based Validate passed with valid citations and a stored insufficient-evidence verdict as recorded in STEP6H.md.
+
+The takeover snapshot showed 9/12 Deployments and 3/3 StatefulSets ready. Knowledge, niche analysis and orchestration had overlapping pods and were unready. The bounded recovery and subsequent API checks timed out. No successful workload mutation or new inference sequence was confirmed. The existing Postgres, Redis and Qdrant volumes were preserved. The prior session's resource and probe corrections are retained in a separate commit and await live verification. No reingestion was performed.

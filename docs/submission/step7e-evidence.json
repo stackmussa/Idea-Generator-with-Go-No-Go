@@ -1,0 +1,133 @@
+{
+  "started_at": "2026-12-06T16:29:18Z",
+  "finished_at": "2026-12-06T16:32:38Z",
+  "populated_niches": {
+    "elapsed_s": 12.37,
+    "total_cards": 1546,
+    "classified_cards": 1185,
+    "sources": {
+      "github": 156,
+      "hackernews": 140,
+      "stackexchange": 1250
+    },
+    "niche_names": [
+      [
+        "accessibility",
+        2,
+        "insufficient_data"
+      ],
+      [
+        "automation",
+        22,
+        "insufficient_data"
+      ],
+      [
+        "commerce",
+        2,
+        "insufficient_data"
+      ],
+      [
+        "data_analytics",
+        68,
+        "insufficient_data"
+      ],
+      [
+        "developer_tools",
+        1105,
+        "insufficient_data"
+      ],
+      [
+        "education",
+        29,
+        "insufficient_data"
+      ],
+      [
+        "privacy_security",
+        25,
+        "insufficient_data"
+      ],
+      [
+        "productivity",
+        12,
+        "insufficient_data"
+      ],
+      [
+        "unclassified",
+        361,
+        "insufficient_data"
+      ]
+    ],
+    "version": "m7-rules-v1.1"
+  },
+  "populated_search": {
+    "count": 5,
+    "method": "bm25_lsa_rrf_rerank_v1",
+    "elapsed_s": 9.6
+  },
+  "validate": {
+    "run_id": "8a8cab39-ce9d-43eb-ba9b-cf8eadd1b80f",
+    "status": "failed",
+    "elapsed_s": 0.2,
+    "statuses": [
+      "failed"
+    ],
+    "clarification_answered": false,
+    "trace_summary": {
+      "entry_count": 2,
+      "model_attempts": 0
+    },
+    "metrics": {
+      "run_id": "8a8cab39-ce9d-43eb-ba9b-cf8eadd1b80f",
+      "model_output_validity": null,
+      "citation_validity": null,
+      "abstention_rate": null,
+      "scoring_performance": null,
+      "latency_ms": 45298,
+      "measured_cost_usd": null,
+      "retries": 0,
+      "fallbacks": 0,
+      "drift": "insufficient_data"
+    },
+    "error": "model_or_dependency_unavailable"
+  },
+  "discover": {
+    "run_id": "b15a404a-9c14-4984-b77b-3efb0b649fca",
+    "status": "failed",
+    "elapsed_s": 35.8,
+    "statuses": [
+      "retrieving",
+      "ideating",
+      "failed"
+    ],
+    "approval_record": null,
+    "metrics": {
+      "run_id": "b15a404a-9c14-4984-b77b-3efb0b649fca",
+      "model_output_validity": null,
+      "citation_validity": null,
+      "abstention_rate": null,
+      "scoring_performance": null,
+      "latency_ms": 28960,
+      "measured_cost_usd": null,
+      "retries": 0,
+      "fallbacks": 0,
+      "drift": "insufficient_data"
+    },
+    "trace_entries": 4,
+    "evaluations": [],
+    "error": "model_or_dependency_unavailable"
+  },
+  "history": {
+    "ideas_count": 0,
+    "evaluations_count": 0,
+    "evaluation_metrics": {
+      "evaluations": 0,
+      "scored_dimensions": 0,
+      "abstention_rate": null,
+      "citation_id_validity": null,
+      "scoring_performance": null,
+      "drift_status": "insufficient_data",
+      "recent_abstention_rate": null,
+      "prior_abstention_rate": null
+    }
+  }
+}
