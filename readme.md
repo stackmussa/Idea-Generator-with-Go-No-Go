@@ -1,7 +1,7 @@
 # Idea Generator with Go / No-Go
 CS4032 Software Construction and Development. Team: Mussa Raza and Nisar Ahmad.
 
-Status: Steps 1–4 are merged. Step 5 is tracked in [PR #25](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/pull/25) and [Issue #23](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/issues/23). It includes deterministic M11 verdicts, agents, durable evaluations and UI integration. Local inference targets the exact Qwen2.5 3B Instruct Q8_0 Ollama artifact pinned in the model manifest. Full live workflow acceptance and counterpart review are pending. See [current evidence, license and commands](docs/STEP5.md).
+Status: Steps 1–4 are merged. Step 5 is tracked in [PR #25](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/pull/25) and [Issue #23](https://github.com/stackmussa/Idea-Generator-with-Go-No-Go/issues/23). Step 6 is an unmerged draft stack with [integration and acceptance evidence](docs/STEP6H.md) and an [open checklist](docs/STEP6_ACCEPTANCE.md). Local inference defaults to the exact Qwen2.5 3B Instruct Q8_0 Ollama artifact pinned in the base model manifest. The final fine-tuned tag remains experimental. Full live workflow acceptance and reciprocal review are pending. See [current Step 5 evidence, license and commands](docs/STEP5.md).
 
 Current stack: Python 3.12/FastAPI/Pydantic, React/TypeScript/Vite, Postgres, Redis, Qdrant, Docker and GitHub Actions. Fine-tuned 1B–3B serving, application Kubernetes deployment and full Jenkins promotion remain later milestones.
 

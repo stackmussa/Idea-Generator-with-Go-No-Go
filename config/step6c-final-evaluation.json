@@ -1,0 +1,51 @@
+{
+  "reference": "Step 6B test.jsonl; 60 unique held-out examples; not used in training. Updated manual approval file matches all packaged judgments.",
+  "hosted_teacher_comparison": "not available; no hosted teacher predictions were generated for this run",
+  "base": {
+    "evaluated": 60,
+    "parseable_json": 59,
+    "parseable_json_rate": 0.9833333333,
+    "strict_m10_schema_valid": 0,
+    "strict_m10_schema_valid_rate": 0.0,
+    "numeric_pairs": 19,
+    "mae": 1.7368421053,
+    "within_one": 0.5263157895,
+    "not_abstained": 19,
+    "abstained_or_null_score": 40,
+    "malformed_json": 1,
+    "numeric_predictions_with_valid_evidence_ids": "17/19",
+    "numeric_predictions_with_exact_quotes": "16/19",
+    "abstention_agreement_on_parseable_records": 0.7627118644,
+    "mean_latency_seconds": 13.0362572064,
+    "cost_usd_per_score": null
+  },
+  "fine_tuned": {
+    "evaluated": 60,
+    "parseable_json": 39,
+    "parseable_json_rate": 0.65,
+    "strict_m10_schema_valid": 0,
+    "strict_m10_schema_valid_rate": 0.0,
+    "numeric_pairs": 0,
+    "mae": null,
+    "within_one": null,
+    "numeric_predictions": 0,
+    "abstained_or_null_score": 39,
+    "malformed_json": 21,
+    "numeric_predictions_with_valid_evidence_ids": "not applicable; no numeric predictions",
+    "numeric_predictions_with_exact_quotes": "not applicable; no numeric predictions",
+    "abstention_agreement_on_parseable_records": 0.3076923077,
+    "mean_latency_seconds": 21.8698078733,
+    "cost_usd_per_score": null
+  },
+  "citation_metric_caveat": "The notebook's broad valid_citation_rate counts empty evidence arrays on abstentions as valid. Scored-response evidence-ID and quote checks are reported separately above.",
+  "preliminary_comparison": {
+    "held_out_examples": 12,
+    "reference_labels": "AI-proposed and unconfirmed; not comparable to the final 60-example held-out set",
+    "base_parseable_json": "11/12",
+    "base_numeric_pairs": 6,
+    "base_mae": 1.5,
+    "fine_tuned_parseable_json": "7/12",
+    "fine_tuned_numeric_pairs": 5,
+    "fine_tuned_mae": 0.6
+  }
+}

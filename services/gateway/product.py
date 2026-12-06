@@ -13,6 +13,9 @@ from services.gateway.workflows import profile_for
 from shared.api import error_response
 from shared.contracts import Contract, IdeaInput, IdeaVersionResponse
 from shared.decision import EvaluatedIdea, ProductRun, Step5Request
+from shared.critic import ChallengeRequest, ChallengeResult
+from shared.agentops import (EvaluationHistoryReport, MetricReport, TraceReport,
+                             evaluation_history, metrics, report)
 from shared.workflow import RunAccepted
 
 router = APIRouter()
@@ -25,6 +28,10 @@ class WhatIfRequest(Contract):
 
 class AnswerRequest(Contract):
     text: Annotated[str, Field(min_length=8, max_length=2000)]
+
+
+class ApprovalRequest(Contract):
+    approval_id: UUID
 
 
 async def start_product(request: Request, body: Step5Request) -> Response:
@@ -123,6 +130,43 @@ async def cancel(run_id: UUID, request: Request) -> Response:
     return await owned_run(request, run_id, "/cancel")
 
 
+@router.post("/runs/{run_id}/approve", response_model=ProductRun)
+async def approve(run_id: UUID, body: ApprovalRequest, request: Request) -> Response:
+    return await owned_run(request, run_id, "/approve", body.model_dump(mode="json"))
+
+
+@router.post("/runs/{run_id}/decline", response_model=ProductRun)
+async def decline(run_id: UUID, body: ApprovalRequest, request: Request) -> Response:
+    return await owned_run(request, run_id, "/decline", body.model_dump(mode="json"))
+
+
+@router.post("/runs/{run_id}/challenge", response_model=ChallengeResult)
+async def challenge(run_id: UUID, body: ChallengeRequest, request: Request) -> Response:
+    profile = await profile_for(request)
+    if isinstance(profile, Response):
+        return profile
+    client: httpx.AsyncClient = request.app.state.orchestrator_client
+    try:
+        response = await client.post(
+            f"/runs/{run_id}/challenge", json=body.model_dump(mode="json"),
+            headers={"X-User-ID": str(profile.user_id),
+                     "X-Request-ID": str(request.state.request_id)},
+            timeout=15,
+        )
+        if response.status_code in {404, 409}:
+            return error_response(request, response.status_code,
+                                  "not_found" if response.status_code == 404 else "conflict",
+                                  "Run or challenge unavailable")
+        response.raise_for_status()
+        result = ChallengeResult.model_validate(response.json())
+        if (result.run_id != run_id or result.challenge_id != body.challenge_id
+                or result.idea_id != body.idea_id or result.version != body.version):
+            raise ValueError("Challenge provenance mismatch")
+        return JSONResponse(result.model_dump(mode="json"))
+    except (httpx.HTTPError, ValueError):
+        return error_response(request, 503, "dependency_unavailable", "Critic unavailable")
+
+
 @router.get("/runs/{run_id}/events")
 async def events(
     run_id: UUID, request: Request, after: Annotated[int, Query(ge=0)] = 0
@@ -140,11 +184,42 @@ async def events(
     )
 
 
+@router.get("/runs/{run_id}/trace", response_model=TraceReport)
+async def trace(run_id: UUID, request: Request) -> Response:
+    response = await owned_run(request, run_id)
+    if response.status_code != 200:
+        return response
+    return JSONResponse(report(ProductRun.model_validate_json(response.body)).model_dump(mode="json"))
+
+
+@router.get("/runs/{run_id}/metrics", response_model=MetricReport)
+async def run_metrics(run_id: UUID, request: Request) -> Response:
+    response = await owned_run(request, run_id)
+    if response.status_code != 200:
+        return response
+    return JSONResponse(metrics(ProductRun.model_validate_json(response.body)).model_dump(mode="json"))
+
+
 @router.get("/evaluations", response_model=list[EvaluatedIdea])
 async def history(request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 20) -> Response:
     return await forward(
         request, "GET", "/evaluations", EvaluatedIdea, many=True, params={"limit": limit}
     )
+
+
+@router.get("/metrics/evaluation", response_model=EvaluationHistoryReport)
+async def evaluation_metrics(request: Request) -> Response:
+    profile = await profile_for(request)
+    if isinstance(profile, Response):
+        return profile
+    client: httpx.AsyncClient = request.app.state.profile_client
+    try:
+        result = await client.get("/evaluations", params={"limit": 100},
+                                  headers={"Authorization": request.headers.get("Authorization", "")})
+        result.raise_for_status()
+        return JSONResponse(evaluation_history(result.json()).model_dump(mode="json"))
+    except (httpx.HTTPError, ValueError):
+        return error_response(request, 503, "dependency_unavailable", "Evaluation history unavailable")
 
 
 @router.get("/ideas/{idea_id}/evaluations", response_model=list[EvaluatedIdea])

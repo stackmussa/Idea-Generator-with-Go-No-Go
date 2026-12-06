@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from shared.api import configure_api, error_response
+from shared.agentops import ModelAttempt, ModelUsageFailure
 from shared.contracts import Contract, IdeaInput, StudentProfileResponse
 from shared.decision import BaseScoreRequest, DecisionInput, EvidenceSnapshot
 from shared.scoring import Dimension, DimensionScore
@@ -39,6 +40,7 @@ async def assess(
     chosen = select_evidence(
         body.evidence.items, body.evidence.cards, prefer_diversity=False
     )
+    attempts: list[ModelAttempt] = []
 
     async def agent(dimensions: tuple[Dimension, ...]) -> list[DimensionScore]:
         results = []
@@ -55,8 +57,18 @@ async def assess(
             # another dimension does not spend M10's inference deadline.
             async with dispatch if dispatch is not None else nullcontext():
                 response = await client.post("/score", json=query.model_dump(mode="json"))
+            if response.is_error:
+                try:
+                    attempts.extend(ModelAttempt.model_validate(item) for item in
+                                    response.json().get("model_attempts", []))
+                except ValueError:
+                    pass
+                if attempts:
+                    raise ModelUsageFailure(attempts)
+                response.raise_for_status()
             response.raise_for_status()
             value = DimensionScore.model_validate(response.json())
+            attempts.extend(value.model_attempts)
             if (
                 value.mock
                 or value.dimension != dimension
@@ -71,6 +83,10 @@ async def assess(
     tasks = [asyncio.create_task(agent(group)) for group in AGENTS]
     try:
         outputs = await asyncio.gather(*tasks)
+    except (ModelUsageFailure, httpx.HTTPError, ValueError) as error:
+        if attempts:
+            raise ModelUsageFailure(attempts) from error
+        raise
     finally:
         # A failed or cancelled assessment cannot use any partial scores.
         # Close the remaining requests so M10 can release its pending slots.
@@ -84,6 +100,7 @@ async def assess(
         evidence=body.evidence,
         gates=gates(body.idea, body.evidence, computed, scores),
         scores=scores,
+        model_attempts=attempts,
     )
 
 
@@ -124,6 +141,9 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def validation(body: ValidationInput, request: Request) -> DecisionInput | JSONResponse:
         try:
             return await assess(body, request.app.state.scorer, request.app.state.dispatch)
+        except ModelUsageFailure as error:
+            return error_response(request, 503, "dependency_unavailable",
+                                  "Scoring failed; no scores were fabricated", error.attempts)
         except (httpx.HTTPError, ValueError):
             return error_response(
                 request, 503, "dependency_unavailable", "Scoring failed; no scores were fabricated"

@@ -555,3 +555,41 @@ Codex-assisted Nisar changes were committed as `84d1055` with Nisar's configured
 GitHub identity and published in PR #28 after Nisar authentication was available.
 Mussa was requested for counterpart review. No review approval or merge is
 claimed; hosted CI and instructor checkpoint/license confirmation remain open.
+
+## Step 6A through 6E publication, 6 December 2026
+
+Codex prepared the evidence-first candidate and teacher review tools, assisted with preliminary training source, and implemented the M10 fallback, M12 checks, workflow changes and M1 routes. For publication Codex separated those changes from Step 5, moved embedded private inputs out of public source and recorded the preliminary results. The original working copy retains its local inputs.
+
+Nisar owns the pipeline and backend. Mussa owns the gateway and contributed the preliminary run on the authenticated Kaggle account. The GitHub publishing accounts identify responsibility for each submission. Individual human code authorship was not established for these previously uncommitted changes. No human review, final training result or acceptance is implied.
+
+See the [dataset notes](../jobs/training/README.md), [preliminary results](STEP6C.md), [fallback verification](STEP6D.md) and [Critic limits](STEP6E.md). The publication pass did not rerun tests, request hosted inference or operate the final training session.
+
+## Step 6F AgenticOps draft — 2026-12-06
+
+Codex added durable M13 run trace contracts, workflow call entries, gateway telemetry reads and an explicit missing-data metrics response. Nisar owns the backend for review, and Mussa owns the gateway for review. The new code has not been personally reviewed by either teammate. One focused new contract test passed. Strict measured token and cost enforcement remains unresolved because complete per-attempt usage does not reach M3. No hosted inference, Groq request or training was made.
+
+## Step 6G frontend integration — 2026-12-06
+
+Codex assisted with Mussa's Step 6G TypeScript contracts, live activity and
+budget UI, claim challenge flow, controlled component tests and documentation
+in the isolated `stackmussa/6g-frontend-integration` worktree. Mussa is the
+responsible branch/PR owner. This log attributes the implementation assistance
+and does not claim Mussa personally typed the code, Nisar reviewed it, or a
+live model evaluation succeeded. No hosted inference or Groq request was made.
+
+## Step 6H integration — 2026-12-06
+
+Codex assisted with integrating the final Step 6D branch into Mussa's Step 6G
+stack, correcting the M3 image manifest packaging, reading the private held-out
+approval sheet and packaged test references, running focused local acceptance,
+and documenting the observed gaps. The updated review sheet and the user's
+confirmation establish Mussa's and Nisar's manual review of 30 held-out
+examples each. They do not establish either teammate's personal authorship of
+Codex-assisted code or reciprocal code review. PR #46's correction commits
+are explicitly attributed to `Codex (AI-assisted)` and were published through
+the Mussa GitHub account on a Nisar-owned branch; the publishing account is not
+presented as code authorship. The integration commit uses the same truthful
+AI-assisted attribution. No training, dataset regeneration, hosted inference,
+or Groq request occurred in this pass.
+
+Codex assisted with the targeted M10 correction and M11 image diagnosis. No human code authorship or review is implied.

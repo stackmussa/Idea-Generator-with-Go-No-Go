@@ -10,14 +10,19 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
 from shared.contracts import ErrorCode, ErrorDetail, ErrorResponse
+from shared.agentops import ModelAttempt
 
 
-def error_response(request: Request, status: int, code: ErrorCode, message: str) -> JSONResponse:
+def error_response(request: Request, status: int, code: ErrorCode, message: str,
+                   model_attempts: list[ModelAttempt] | None = None) -> JSONResponse:
     request_id = getattr(request.state, "request_id", uuid4())
     body = ErrorResponse(error=ErrorDetail(code=code, message=message), request_id=request_id)
+    payload = body.model_dump(mode="json")
+    if model_attempts is not None:
+        payload["model_attempts"] = [item.model_dump(mode="json") for item in model_attempts]
     return JSONResponse(
         status_code=status,
-        content=body.model_dump(mode="json"),
+        content=payload,
         headers={"X-Request-ID": str(request_id), "Cache-Control": "no-store"},
     )
 

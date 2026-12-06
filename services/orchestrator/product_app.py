@@ -10,18 +10,25 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import Field
 
-from services.orchestrator.product import ProductDependencies, ProductRuntime, service_origins
+from services.orchestrator.product import ProductDependencies, ProductRuntime, now, service_origins
 from shared.api import configure_api, error_response
 from shared.contracts import Contract
-from shared.decision import ProductRun, Step5Request
+from shared.agentops import MetricReport, TraceReport, metrics, report
+from shared.decision import ChallengeRecord, ProductRun, Step5Request
+from shared.critic import ChallengeRequest, ChallengeResult
 from services.scorer.provider import (
     MODEL, MODEL_CONTRACT, PARAMETERS, Q8_ARCHITECTURE, Q8_DIGEST, Q8_QUANTIZATION,
     Q8_SIZE, Q8_TAG, REVISION,
 )
+from services.scorer.ollama import TRIAL
 
 
 class Answer(Contract):
     text: Annotated[str, Field(min_length=8, max_length=2000)]
+
+
+class ApprovalAction(Contract):
+    approval_id: UUID
 
 
 def create_product_app(dependencies: ProductDependencies | None = None) -> FastAPI:
@@ -56,7 +63,7 @@ def create_product_app(dependencies: ProductDependencies | None = None) -> FastA
                             timeout=480 if name == "validation" else 300 if name == "ideation" else 30,
                             follow_redirects=False,
                             trust_env=False,
-                            headers={"X-Workflow-Token": token} if name == "profile" else {},
+                            headers={"X-Workflow-Token": token} if name in {"profile", "critic"} else {},
                         )
                     )
                 deps = ProductDependencies(clients)
@@ -95,19 +102,19 @@ def create_product_app(dependencies: ProductDependencies | None = None) -> FastA
             digest = metadata.get("digest")
             q8 = (
                 metadata.get("provider") == "ollama"
-                and metadata.get("tag") == Q8_TAG
+                and metadata.get("tag") == (TRIAL["tag"] if os.getenv("STEP5_MODEL_VARIANT", "base") == "trial" else Q8_TAG)
                 and metadata.get("quantization") == Q8_QUANTIZATION
                 and metadata.get("dtype") == "int8"
-                and digest == Q8_DIGEST
+                and digest == (TRIAL["digest"] if os.getenv("STEP5_MODEL_VARIANT", "base") == "trial" else Q8_DIGEST)
                 and metadata.get("architecture") == Q8_ARCHITECTURE
-                and metadata.get("size_bytes") == Q8_SIZE
+                and metadata.get("size_bytes") == (TRIAL["size_bytes"] if os.getenv("STEP5_MODEL_VARIANT", "base") == "trial" else Q8_SIZE)
                 and metadata.get("revision") == f"ollama:{digest}"
             )
             if (
                 metadata.get("contract") != MODEL_CONTRACT
                 or metadata.get("status") != "ready"
                 or metadata.get("loaded") is not True
-                or metadata.get("fine_tuned") is not False
+                or metadata.get("fine_tuned") is not (os.getenv("STEP5_MODEL_VARIANT", "base") == "trial")
                 or metadata.get("model") != MODEL
                 or metadata.get("parameter_count") != PARAMETERS
                 or not ((expected == "bf16" and bf16) or (expected == "ollama" and q8))
@@ -160,6 +167,21 @@ def create_product_app(dependencies: ProductDependencies | None = None) -> FastA
             raise HTTPException(404)
         return run
 
+    @app.get("/runs/{run_id}/trace", response_model=TraceReport)
+    async def trace(run_id: UUID, request: Request, x_user_id: UUID = Header()) -> TraceReport:
+        run = await request.app.state.runtime.get(run_id, x_user_id)
+        if run is None:
+            raise HTTPException(404)
+        return report(run)
+
+    @app.get("/runs/{run_id}/metrics", response_model=MetricReport)
+    async def run_metrics(run_id: UUID, request: Request,
+                          x_user_id: UUID = Header()) -> MetricReport:
+        run = await request.app.state.runtime.get(run_id, x_user_id)
+        if run is None:
+            raise HTTPException(404)
+        return metrics(run)
+
     @app.post("/runs/{run_id}/answer", response_model=ProductRun)
     async def answer(
         run_id: UUID, body: Answer, request: Request, x_user_id: UUID = Header()
@@ -179,5 +201,74 @@ def create_product_app(dependencies: ProductDependencies | None = None) -> FastA
         if run is None:
             raise HTTPException(404)
         return run
+
+    @app.post("/runs/{run_id}/challenge", response_model=ChallengeResult)
+    async def challenge(run_id: UUID, body: ChallengeRequest, request: Request,
+                        x_user_id: UUID = Header()) -> ChallengeResult:
+        runtime: ProductRuntime = request.app.state.runtime
+        async with runtime.start_lock:
+            run = await runtime._get(run_id, x_user_id)
+            if run is None:
+                raise HTTPException(404)
+            if run.status != "completed":
+                raise HTTPException(409)
+            result = next((item for item in run.results
+                           if item.idea_id == body.idea_id and item.version == body.version), None)
+            if result is None:
+                raise HTTPException(404)
+            prior = next((item for item in run.challenges
+                          if item.challenge_id == body.challenge_id), None)
+            if prior:
+                if (prior.idea_id != body.idea_id or prior.version != body.version
+                        or prior.question != body.question or prior.objection != body.objection):
+                    raise HTTPException(409)
+                return ChallengeResult(
+                    challenge_id=body.challenge_id, run_id=run_id,
+                    idea_id=body.idea_id, version=body.version,
+                    status=prior.status, evidence_ids=prior.evidence_ids,
+                    original_decision=result.decision,
+                    reviewed_decision=prior.reviewed_decision,
+                )
+            if len(run.challenges) >= 20:
+                raise HTTPException(409)
+            objection = body.objection
+            try:
+                checked = await runtime.deps.critic_check([objection], result.snapshot.evidence)
+                review = checked.results[0]
+                reviewed = None
+                if review.status == "defend" and review.evidence_ids == [objection.evidence_id]:
+                    new_input = result.snapshot.model_copy(deep=True)
+                    new_input.objections.append(objection)
+                    reviewed = await runtime.deps.verdict(new_input)
+                run.challenges.append(ChallengeRecord(
+                    challenge_id=body.challenge_id, idea_id=body.idea_id,
+                    version=body.version, question=body.question,
+                    objection=objection, status=review.status,
+                    evidence_ids=review.evidence_ids,
+                    reviewed_decision=reviewed, at=now(),
+                ))
+                await runtime.deps.save(run)
+            except (httpx.HTTPError, ValueError):
+                raise HTTPException(503) from None
+            return ChallengeResult(
+                challenge_id=body.challenge_id, run_id=run_id,
+                idea_id=body.idea_id, version=body.version,
+                status=review.status, evidence_ids=review.evidence_ids,
+                original_decision=result.decision, reviewed_decision=reviewed,
+            )
+
+    @app.post("/runs/{run_id}/approve", response_model=ProductRun)
+    @app.post("/runs/{run_id}/decline", response_model=ProductRun)
+    async def resolve_budget(run_id: UUID, body: ApprovalAction, request: Request,
+                             x_user_id: UUID = Header()) -> ProductRun:
+        runtime: ProductRuntime = request.app.state.runtime
+        try:
+            return await runtime.resolve_approval(
+                run_id, x_user_id, body.approval_id, request.url.path.endswith("/approve")
+            )
+        except ValueError:
+            raise HTTPException(409) from None
+        except RuntimeError:
+            raise HTTPException(503) from None
 
     return app

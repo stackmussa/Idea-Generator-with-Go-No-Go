@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field, model_validator
 
 from shared.contracts import Contract, IdeaInput, StudentProfileResponse
+from shared.agentops import BudgetReport, ModelAttempt, TraceEntry
 from shared.evidence import EvidenceItem, IdeaCard
 from shared.scoring import Dimension, DimensionScore
 
@@ -88,6 +89,7 @@ class DecisionInput(Contract):
     evidence: EvidenceSnapshot
     gates: GateInputs
     scores: Annotated[list[DimensionScore], Field(min_length=6, max_length=6)]
+    model_attempts: list[ModelAttempt] = Field(default_factory=list)
     objections: Annotated[list[Objection], Field(max_length=12)] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -219,6 +221,7 @@ class ModelTaskResult(Contract):
     candidate: Candidate | None = None
     objection: Objection | None = None
     model: str = ""
+    model_attempts: list[ModelAttempt] = Field(default_factory=list)
 
 
 class EvaluatedIdea(Contract):
@@ -260,8 +263,33 @@ class RunEvent(Contract):
     at: str
 
 
+class BudgetApproval(Contract):
+    approval_id: UUID
+    user_id: UUID
+    estimated_tokens: int = Field(ge=0)
+    estimated_tool_calls: int = Field(ge=0)
+    estimated_steps: int = Field(ge=0)
+    estimated_cost_usd: float = Field(ge=0)
+    approved: bool = False
+    declined: bool = False
+    expires_at: str
+
+
+class ChallengeRecord(Contract):
+    challenge_id: UUID
+    idea_id: UUID
+    version: int = Field(ge=1)
+    question: str = Field(min_length=8, max_length=1000)
+    objection: Objection
+    status: Literal["defend", "reject", "insufficient_support"]
+    evidence_ids: list[str]
+    reviewed_decision: Decision | None = None
+    at: str
+
+
 class ProductRun(Contract):
     contract_version: Literal["step5.v1"] = "step5.v1"
+    revision: int = Field(default=0, ge=0)
     run_id: UUID
     user_id: UUID
     kind: Literal["discover", "validate", "whatif"]
@@ -273,6 +301,7 @@ class ProductRun(Contract):
         "scoring",
         "persisting",
         "awaiting_clarification",
+        "awaiting_approval",
         "completed",
         "failed",
         "cancelled",
@@ -283,6 +312,11 @@ class ProductRun(Contract):
     discarded: list[str] = Field(default_factory=list)
     question: str | None = None
     error: str | None = None
+    budget_approval: BudgetApproval | None = None
+    challenges: list[ChallengeRecord] = Field(default_factory=list, max_length=20)
+    trace: list[TraceEntry] = Field(default_factory=list, max_length=200)
+    usage: BudgetReport = Field(default_factory=lambda: BudgetReport(
+        token_limit=6000, tool_call_limit=30, step_limit=15, cost_limit_usd=0.05))
     created_at: str
     updated_at: str
 
