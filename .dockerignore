@@ -2,7 +2,9 @@
 .env
 .env.*
 .venv
+.venv-ci
 .venv-model
+.pytest_cache
 node_modules
 data
 models

@@ -7,6 +7,7 @@ RUN apt-get update -qq \
         ca-certificates \
         curl \
         docker-cli \
+        docker-buildx \
         docker-compose \
         python3 \
         python3-venv \

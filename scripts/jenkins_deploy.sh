@@ -31,8 +31,13 @@ IMAGE_REF="idea-validator-${IMAGE_SUFFIX}:${IMAGE_TAG}"
 
 case "$ACTION" in
   build)
-    echo "[build] Building ${IMAGE_REF} from ${DOCKERFILE}"
-    docker build -f "$DOCKERFILE" -t "$IMAGE_REF" .
+    echo "[build] Building ${IMAGE_REF} from ${DOCKERFILE} (BuildKit)"
+    export DOCKER_BUILDKIT=1
+    if docker image inspect "$IMAGE_REF" >/dev/null 2>&1; then
+      echo "[build] Reusing existing SHA-tagged image ${IMAGE_REF}"
+    else
+      docker build -f "$DOCKERFILE" -t "$IMAGE_REF" .
+    fi
     ;;
   scan)
     echo "[scan] Scanning ${IMAGE_REF} for CRITICAL vulnerabilities and repo secrets"
